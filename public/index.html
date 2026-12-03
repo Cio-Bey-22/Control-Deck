@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Deck">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<title>Control Deck</title>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <span id="back" class="back" hidden>‹ Geri</span>
+    <span id="dot" class="dot" title="Bağlantı"></span>
+    <span id="title">Control Deck</span>
+    <span id="clock"></span>
+  </header>
+  <main id="grid"></main>
+  <nav id="tabs"></nav>
+</div>
+
+<div id="login" hidden>
+  <div class="card">
+    <div class="brand">Control Deck</div>
+    <div id="login-hint" class="hint">Bilgisayardaki PIN'i gir</div>
+    <div id="pin-dots" class="pin-dots"></div>
+    <div id="pad" class="pad">
+      <div data-k="1">1</div><div data-k="2">2</div><div data-k="3">3</div>
+      <div data-k="4">4</div><div data-k="5">5</div><div data-k="6">6</div>
+      <div data-k="7">7</div><div data-k="8">8</div><div data-k="9">9</div>
+      <div data-k="del" class="fn">⌫</div><div data-k="0">0</div><div data-k="ok" class="fn ok">✓</div>
+    </div>
+  </div>
+</div>
+
+<div id="notice" hidden><div id="notice-text"></div></div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

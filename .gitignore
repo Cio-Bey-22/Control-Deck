@@ -1,0 +1,14 @@
+node_modules/
+dist/
+
+# personal data: the app keeps these in %APPDATA%\Control Deck, never in the repo
+ayarlar.json
+butonlar.json
+butonlar.yedek.json
+deck.log
+icons/
+yedekler/
+
+# other repositories that were cloned into this folder
+Control-Deck/
+control-bot/

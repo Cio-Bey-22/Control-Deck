@@ -1,0 +1,82 @@
+{
+  "grid": { "columns": 5, "rows": 3 },
+  "sound": true,
+  "pages": [
+    {
+      "name": "Ana Sayfa",
+      "buttons": [
+        { "label": "Discord", "icon": "💬", "color": "#5865F2",
+          "action": { "type": "open", "target": "%LOCALAPPDATA%\\Discord\\Update.exe", "args": "--processStart Discord.exe" } },
+        { "label": "Chrome", "icon": "🌐", "color": "#1a73e8",
+          "action": { "type": "open", "target": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" } },
+        { "label": "Steam", "icon": "🎮", "color": "#2a475e",
+          "action": { "type": "open", "target": "C:\\Program Files (x86)\\Steam\\steam.exe" } },
+        { "label": "YouTube", "icon": "▶️", "color": "#c4302b",
+          "action": { "type": "open", "target": "https://www.youtube.com" } },
+        { "label": "Dosyalar", "icon": "📁", "color": "#b7791f",
+          "action": { "type": "open", "target": "explorer.exe" } },
+
+        { "label": "Mikrofon", "icon": "🎙️", "color": "#3c3f8f",
+          "action": { "type": "keys", "keys": "ctrl+shift+m" } },
+        { "label": "Sağırlaştır", "icon": "🎧", "color": "#3c3f8f",
+          "action": { "type": "keys", "keys": "ctrl+shift+d" } },
+        { "label": "Ekran Alıntısı", "icon": "✂️",
+          "action": { "type": "keys", "keys": "win+shift+s" } },
+        { "label": "Masaüstü", "icon": "🖥️",
+          "action": { "type": "keys", "keys": "win+d" } },
+        { "label": "Görev Yöneticisi", "icon": "📊",
+          "action": { "type": "keys", "keys": "ctrl+shift+esc" } },
+
+        { "label": "Önceki", "icon": "⏮️", "color": "#1e7a4c",
+          "action": { "type": "media", "key": "prev" } },
+        { "label": "Oynat / Duraklat", "icon": "⏯️", "color": "#1e7a4c",
+          "action": { "type": "media", "key": "playpause" } },
+        { "label": "Sonraki", "icon": "⏭️", "color": "#1e7a4c",
+          "action": { "type": "media", "key": "next" } },
+        { "label": "Ses −10", "icon": "🔉",
+          "action": { "type": "media", "key": "voldown", "repeat": 5 } },
+        { "label": "Ses +10", "icon": "🔊",
+          "action": { "type": "media", "key": "volup", "repeat": 5 } }
+      ]
+    },
+    {
+      "name": "Araçlar",
+      "buttons": [
+        { "label": "Sessiz", "icon": "🔇",
+          "action": { "type": "media", "key": "mute" } },
+        { "label": "YT Music", "icon": "🎵", "color": "#c4302b",
+          "action": { "type": "open", "target": "https://music.youtube.com" } },
+        { "label": "Hesap Makinesi", "icon": "🧮",
+          "action": { "type": "open", "target": "calc.exe" } },
+        { "label": "Ayarlar", "icon": "⚙️",
+          "action": { "type": "open", "target": "ms-settings:" } },
+        { "label": "Not Al", "icon": "📝", "color": "#b7791f",
+          "action": { "type": "macro", "steps": [
+            { "type": "open", "target": "notepad.exe" },
+            { "type": "wait", "ms": 1200 },
+            { "type": "text", "text": "Control Deck ile açıldı ✓", "enter": true }
+          ] } },
+
+        { "label": "Kopyala", "icon": "📋",
+          "action": { "type": "keys", "keys": "ctrl+c" } },
+        { "label": "Yapıştır", "icon": "📥",
+          "action": { "type": "keys", "keys": "ctrl+v" } },
+        { "label": "Geri Al", "icon": "↩️",
+          "action": { "type": "keys", "keys": "ctrl+z" } },
+        { "label": "gg wp", "icon": "💬",
+          "action": { "type": "text", "text": "gg wp" } },
+        { "label": "Ana Sayfa", "icon": "🏠",
+          "action": { "type": "page", "page": "Ana Sayfa" } },
+
+        { "label": "Kilitle", "icon": "🔒", "color": "#4a5568",
+          "action": { "type": "open", "target": "rundll32.exe", "args": "user32.dll,LockWorkStation" } },
+        { "label": "1 dk sonra kapat", "icon": "⏻", "color": "#9b2c2c", "confirm": true,
+          "action": { "type": "cmd", "command": "shutdown /s /t 60" } },
+        { "label": "Kapatmayı iptal et", "icon": "✋", "color": "#2f855a",
+          "action": { "type": "cmd", "command": "shutdown /a" } },
+        null,
+        null
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "name": "control-deck",
+  "productName": "Control Deck",
+  "version": "1.0.0",
+  "description": "iPad / telefon için Stream Deck benzeri buton paneli",
+  "main": "app/main.js",
+  "author": "Control",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": "github:Cio-Bey-22/Control-Deck",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server.js",
+    "icon": "electron scripts/make-icon.js",
+    "dist": "electron-builder --win --publish never",
+    "release": "node scripts/release.js"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.control.deck",
+    "productName": "Control Deck",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "app/**/*",
+      "lib/**/*",
+      "helper/**/*",
+      "public/**/*",
+      "editor/**/*",
+      "server.js",
+      "varsayilan-butonlar.json",
+      "build/icon.png",
+      "build/tray*.png",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "helper/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Control-Deck-Kurulum-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Control Deck",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Cio-Bey-22",
+        "repo": "Control-Deck",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

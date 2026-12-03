@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/icon-180.png">
+<link rel="stylesheet" href="editor.css">
+<title>Control Deck</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="/icon-180.png" alt=""><span>Control Deck</span></div>
+  <button id="devices" class="pill" title="iPad bağlantısı"><span class="led"></span><span id="devices-text">Bağlı cihaz yok</span></button>
+  <div class="grow"></div>
+  <div id="update-slot"></div>
+  <div class="top-actions">
+    <button id="undo" class="ghost icon" title="Geri al (Ctrl+Z)">↶</button>
+    <button id="redo" class="ghost icon" title="Yinele (Ctrl+Y)">↷</button>
+    <span id="save-state" class="save-state"></span>
+    <button id="btn-connect" class="primary">📱 iPad'i bağla</button>
+    <button id="btn-settings" title="Ayarlar">⚙️ Ayarlar</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <h3>Sayfalar</h3>
+    <ul id="pages" class="pages"></ul>
+    <div class="row">
+      <button id="add-page" class="ghost grow-btn">+ Sayfa</button>
+      <button id="add-folder" class="ghost grow-btn" title="Bir butona basınca açılan, sekmelerde görünmeyen alt sayfa">+ Klasör</button>
+    </div>
+
+    <h3>Izgara</h3>
+    <div id="presets" class="presets"></div>
+    <div class="row">
+      <label class="mini">Sütun <input id="cols" type="number" min="1" max="10" class="num"></label>
+      <span class="times">×</span>
+      <label class="mini">Satır <input id="rows" type="number" min="1" max="8" class="num"></label>
+    </div>
+    <p class="hint">iPad yatayken böyle görünür; dikey tutunca satır ve sütun yer değiştirir.</p>
+
+    <h3>Görünüm</h3>
+    <div class="field">
+      <label class="flabel">Arka plan</label>
+      <div id="bg-colors" class="swatches"></div>
+    </div>
+    <div class="field">
+      <label class="flabel">Buton rengi (varsayılan)</label>
+      <div id="key-colors" class="swatches"></div>
+    </div>
+    <div class="field">
+      <label class="flabel">Köşe yuvarlaklığı <span id="radius-val" class="val"></span></label>
+      <input id="radius" type="range" min="0" max="50" class="range">
+    </div>
+    <div class="field">
+      <label class="flabel">Butonlar arası boşluk <span id="gap-val" class="val"></span></label>
+      <input id="gap" type="range" min="0" max="40" class="range">
+    </div>
+    <label class="check"><input id="show-bar" type="checkbox"><span>Üstte sayfa adı ve saat</span></label>
+    <label class="check"><input id="show-tabs" type="checkbox"><span>Altta sayfa sekmeleri</span></label>
+    <label class="check"><input id="sound" type="checkbox"><span>Basınca tık sesi</span></label>
+  </aside>
+
+  <main class="center">
+    <div class="page-head">
+      <input id="page-name" class="page-name" maxlength="40" title="Sayfa adı">
+      <label class="check folder-check" title="Sekmelerde görünmez; bir butonla açılır, panelde ‹ Geri çıkar"><input id="page-hidden" type="checkbox"><span>📂 Klasör</span></label>
+    </div>
+    <div class="ipad">
+      <div id="screen" class="screen">
+        <div id="pv-bar" class="pv-bar"><span id="pv-back" class="pv-back">‹ Geri</span><span class="pv-dot"></span><span id="pv-title"></span><span id="pv-clock"></span></div>
+        <div id="grid" class="grid"></div>
+        <div id="pv-tabs" class="pv-tabs"></div>
+      </div>
+    </div>
+    <div id="fatal" class="fatal" hidden></div>
+    <p class="hint center-hint">Sağdaki eylemleri bir kareye sürükle ya da boş kareye (+) tıkla. Butonları sürükleyerek yer değiştir; resim dosyasını bir butonun üstüne bırakırsan simgesi olur.</p>
+    <div class="activity">
+      <button id="act-toggle" class="act-head"><span class="act-title">Etkinlik</span><span id="act-last" class="act-last"></span><span class="act-arrow">▴</span></button>
+      <ol id="act-list" class="act-list" hidden></ol>
+    </div>
+  </main>
+
+  <section id="inspector" class="inspector"></section>
+</div>
+
+<div id="modal" class="modal" hidden><div class="modal-box"></div></div>
+<div id="toast" class="toast"></div>
+<script src="editor.js"></script>
+</body>
+</html>

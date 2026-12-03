@@ -1,0 +1,226 @@
+# Control Deck
+
+Eski bir iPad'i (ya da telefonu) bilgisayarın için Stream Deck benzeri bir buton paneline çevirir.
+Bilgisayarda **Control Deck uygulaması** çalışır. Butonları orada tasarlarsın: renk, resim, kaç satır ve sütun, klasörler, iki durumlu butonlar.
+iPad'e bir şey kurmak gerekmez: panel Safari'de açılan bir sayfadır.
+
+```
+iPad (Safari, tam ekran)  ──Wi-Fi──▶  Bilgisayar: Control Deck uygulaması
+"2. sayfa, 4. buton"                  butonlar.json'a bakar → tuş gönderir / uygulama açar
+```
+
+iPad sadece "şu butona basıldı" der. Hangi butonun ne yaptığı (komutlar, dosya yolları) bilgisayarda kalır.
+
+## 1. Kurulum
+
+1. [Releases](https://github.com/Cio-Bey-22/Control-Deck/releases) sayfasından `Control-Deck-Kurulum-x.y.z.exe` dosyasını indir ve çalıştır.
+2. Windows "Bilgisayarınız korundu" (SmartScreen) derse: **Ek bilgi → Yine de çalıştır**. Uygulama imzalı olmadığı için bu uyarı çıkar.
+3. Kurulum birkaç saniye sürer, sonra uygulama açılır. Masaüstüne ve Başlat menüsüne kısayol eklenir.
+4. Windows Güvenlik Duvarı sorarsa **Özel ağlar** işaretliyken **İzin ver**.
+
+Uygulama **Windows açılınca kendiliğinden başlar** ve sağ alttaki simgelerde (tepside) durur. Pencereyi kapatmak uygulamayı kapatmaz.
+Tamamen kapatmak için tepsideki simgeye sağ tıkla → **Çıkış**. Otomatik başlatmayı **Ayarlar → Uygulama** bölümünden kapatabilirsin.
+
+### Güncellemeler
+
+Uygulama açılışta ve 6 saatte bir GitHub'da yeni sürüm var mı diye bakar, varsa arka planda indirir.
+İndirme bitince üst çubukta **"⬆ x.y.z hazır: yeniden başlat"** düğmesi çıkar (bir de bildirim gelir). Tıklayınca uygulama birkaç saniyeliğine kapanıp yeni sürümle açılır.
+Hemen bakmak için: **Ayarlar → Uygulama → Güncellemeleri denetle** ya da tepsi menüsü.
+
+Butonların, PIN'in ve resimlerin güncellemede **silinmez**; uygulama klasöründe değil, veri klasöründe dururlar (aşağıda).
+
+## 2. iPad'i bağlama
+
+Uygulamada **📱 iPad'i bağla**'ya tıkla. Adres, PIN ve bir QR kodu görünür.
+
+1. iPad bilgisayarla **aynı ağda** olsun (aynı modem).
+2. iPad kamerasıyla QR kodu okut ya da Safari'de adresi yaz (`http://192.168.x.x:7700`).
+3. PIN'i gir. Bir kez girmen yeterli.
+4. **Paylaş → Ana Ekrana Ekle**: artık adres çubuğu olmadan, uygulama gibi açılır.
+   (Ana ekrandaki uygulama Safari'den ayrı sayılır; PIN'i orada bir kez daha istemesi normal.)
+
+Aynı pencere ağ ayarlarını da denetler. Ağ profili **Genel** ise iPad bağlanamaz; **🛡 Ağ iznini ayarla** düğmesi profili Özel yapar ve güvenlik duvarına izin ekler (Windows yönetici onayı ister).
+
+**Ekran hep açık kalsın:** Ayarlar → Ekran ve Parlaklık → Otomatik Kilit → **Asla**, iPad'i şarjda tut.
+**Panelden çıkılmasın:** Ayarlar → Genel → Erişilebilirlik → **Rehberli Erişim**'i aç; panel açıkken ana tuşa üç kez bas.
+
+Panelde: sayfalar arasında **sola/sağa kaydır** ya da alttaki sekmelere dokun. Sol üstteki nokta yeşilse bağlantı var.
+
+## 3. Butonları tasarlama
+
+Ortada iPad'in ekranı nasıl görünecekse öyle görünür. Yaptığın her değişiklik **kendiliğinden kaydedilir** ve iPad'de anında görünür.
+
+- **Eylem ekle:** sağdaki listeden bir eylemi (Uygulama aç, Kısayol tuşu, Ses aç, OBS sahnesi…) bir kareye sürükle ya da boş kareye (+) tıkla.
+- **Düzenle:** butona tıkla, sağda üç sekme açılır:
+  - **⚡ Eylem:** ne yapacağı. **📦 Uygulama seç** Başlat menüsündeki bütün uygulamaları listeler (Store uygulamaları dahil); simgesi de otomatik gelir. **⏺ Kaydet** ile tuş kombinasyonunu klavyede yaparak gir.
+  - **🎨 Görünüş:** yazı, yazının yeri (altta/üstte) ve boyutu, yazı rengi, emoji ya da resim, simge boyutu, arka plan rengi. **Resim butonun tamamını kaplasın** seçeneği resmi tam ekran yapar, yazı üstünde durur.
+  - **⇄ İki durum:** butona her basışta görünüşü değişir (örneğin yeşil "Mikrofon açık" ↔ kırmızı "Mikrofon kapalı"). İstersen 2. durumda başka bir eylem çalışır.
+- **Resim:** bir resim dosyasını bir butonun üstüne sürükle, kopyaladığın resmi Ctrl+V ile yapıştır ya da **Resim yükle**. png, jpg, gif, svg, webp olur; büyük resimler küçültülür.
+- **Sürükle-bırak:** butonların yerini değiştir, ya da soldaki bir sayfanın üstüne bırakıp o sayfaya taşı.
+- **▶ Dene:** butonu çalıştırır. Tuş ve yazı eylemlerinde 3 sn bekler; o sürede hedef pencereye geç.
+- **Sayfalar:** **+ Sayfa** alttaki sekmelere yeni sayfa ekler. **+ Klasör** sekmelerde görünmeyen, bir butonla açılan alt sayfa yapar; panelde sol üstte **‹ Geri** çıkar.
+- **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. iPad dikey tutulunca satır ve sütun yer değiştirir.
+- **Görünüm:** arka plan, varsayılan buton rengi, köşe yuvarlaklığı, butonlar arası boşluk, üst çubuk, alt sekmeler, tık sesi.
+- **Kısayollar:** Ctrl+Z / Ctrl+Y geri al / yinele, Ctrl+C / Ctrl+V butonu kopyala / yapıştır, Ctrl+D çoğalt, Delete sil, Esc seçimi kaldır.
+
+Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
+
+## 4. Ayarlar
+
+| Bölüm | Ne var |
+|---|---|
+| Uygulama | Sürüm, Windows ile başlat, güncellemeler |
+| iPad bağlantısı | PIN (4–8 rakam; değişince bağlı iPad'ler yeni PIN'i sorar), port (değişince uygulama yeniden başlar) |
+| OBS Studio | WebSocket adresi ve şifresi, **Bağlantıyı dene** |
+| Yedekler ve dosyalar | Günlük yedekler (son 14 gün) ve geri yükleme, butonları dışa / içe aktarma, veri klasörünü açma |
+
+### OBS
+
+1. OBS → **Araçlar → WebSocket Sunucu Ayarları** → "WebSocket sunucusunu etkinleştir". **Bağlantı bilgilerini göster**'den şifreyi kopyala.
+2. Control Deck → **Ayarlar → OBS Studio**'ya yapıştır, **Bağlantıyı dene**.
+3. Sağdaki listenin **OBS Studio** bölümünden sahne, kayıt, yayın, mikrofon butonlarını ekle.
+
+## Veri klasörü
+
+Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü düğmesi açar):
+
+| Dosya | Ne işe yarar |
+|---|---|
+| `butonlar.json` | Sayfalar ve butonlar |
+| `ayarlar.json` | PIN, port, OBS şifresi. **Kimseyle paylaşma** |
+| `icons/` | Yüklediğin resimler ve uygulama simgeleri |
+| `yedekler/` | Her günün ilk değişikliğinden önceki hâli |
+| `deck.log` | Kayıtlar |
+| `uygulama/` | Uygulamanın kendi tarayıcı dosyaları |
+
+Uygulamayı kaldırmak bu klasörü silmez; yeniden kurunca butonların yerinde olur.
+
+### butonlar.json'u elle düzenlemek
+
+Not Defteri ya da VS Code ile açıp kaydedebilirsin; uygulama ve iPad kendiliğinden yenilenir.
+Dosyada hata varsa (eksik virgül gibi) uygulamada ve iPad'de hata mesajı çıkar, eski butonlar çalışmaya devam eder.
+
+```json
+{
+  "grid": { "columns": 5, "rows": 3 },
+  "sound": true,
+  "style": { "background": "#0b1020", "keyColor": "#232733", "radius": 18, "gap": 12, "bar": true, "tabs": true },
+  "pages": [
+    { "name": "Ana Sayfa", "buttons": [
+      { "label": "Discord", "icon": "💬", "color": "#5865F2",
+        "action": { "type": "open", "target": "%LOCALAPPDATA%\\Discord\\Update.exe", "args": "--processStart Discord.exe" } },
+      null,
+      { "label": "Mikrofon açık", "icon": "🎙️", "color": "#2f855a",
+        "action": { "type": "keys", "keys": "ctrl+shift+m" },
+        "toggle": { "label": "Mikrofon kapalı", "icon": "🔇", "color": "#9b2c2c" } },
+      { "label": "Oyunlar", "icon": "📂", "action": { "type": "page", "page": "Oyunlar" } }
+    ]},
+    { "name": "Oyunlar", "hidden": true, "buttons": [] }
+  ]
+}
+```
+
+- `grid`: yatay ekranda kaç sütun × kaç satır. Dikey tutunca otomatik çevrilir (5×3 → 3×5).
+- `style`: hepsi isteğe bağlı. `radius` köşe (0–50), `gap` boşluk (0–40), `bar` üst çubuk, `tabs` alt sekmeler.
+- Butonlar soldan sağa, yukarıdan aşağı sıralanır. `null` boş bir kare bırakır.
+- `"hidden": true` olan sayfa bir klasördür: sekmelerde görünmez, `page` eylemiyle açılır.
+- **JSON'da `\` iki kez yazılır:** `"C:\\Program Files\\..."`.
+
+#### Buton alanları
+
+| Alan | Ne işe yarar |
+|---|---|
+| `label` | Butonun yazısı |
+| `icon` | Emoji (`"🎮"`) ya da `icons` klasöründeki bir resim (`"discord.png"`) |
+| `color` | Arka plan rengi, `"#5865F2"` gibi. Açık renkte yazı otomatik koyulaşır |
+| `textColor` | Yazı rengi |
+| `labelPos` | `"top"` yazıyı üste alır (varsayılan altta) |
+| `textSize`, `iconSize` | `"s"` küçük, `"l"` büyük |
+| `fill` | `true` ise resim butonun tamamını kaplar |
+| `confirm` | `true` ise butona **basılı tutmak** gerekir (kapatma gibi tehlikeli işler için) |
+| `toggle` | İki durumlu buton: 2. durumun `label`, `icon`, `color`, `textColor` alanları ve isteğe bağlı `action`. Boş bırakılan alan 1. durumdakini kullanır |
+| `action` | Ne yapacağı (aşağıda) |
+
+#### Eylem türleri
+
+| `type` | Örnek | Açıklama |
+|---|---|---|
+| `open` | `{ "type": "open", "target": "C:\\...\\program.exe", "args": "--x" }` | Program, dosya, klasör, kısayol (.lnk), web adresi ya da `steam://`, `ms-settings:` gibi adresler açar. `%LOCALAPPDATA%` gibi değişkenler çalışır. `"hidden": true` pencereyi gizler |
+| `keys` | `{ "type": "keys", "keys": "ctrl+shift+m" }` | Tuş kombinasyonu. `"repeat": 3` üç kez basar, `"hold": 100` tuşları 100 ms basılı tutar (bazı oyunlar için) |
+| `media` | `{ "type": "media", "key": "playpause" }` | `playpause`, `next`, `prev`, `stop`, `volup`, `voldown`, `mute`. Ses tuşları her basışta %2 değiştirir; `"repeat": 5` = %10 |
+| `text` | `{ "type": "text", "text": "gg wp", "enter": true }` | Yazı yazar (Türkçe karakter ve emoji olur). `enter: true` sonunda Enter'a basar |
+| `cmd` | `{ "type": "cmd", "command": "shutdown /a" }` | Komut istemi komutu çalıştırır (pencere gizli) |
+| `macro` | `{ "type": "macro", "steps": [ {...}, { "type": "wait", "ms": 500 }, {...} ] }` | Birden fazla eylemi sırayla yapar |
+| `wait` | `{ "type": "wait", "ms": 500 }` | Makro içinde bekleme (en fazla 10 sn) |
+| `page` | `{ "type": "page", "page": "Oyun" }` | Panelde başka sayfaya ya da klasöre geçer. Sayfa adı, numarası (`1`), `"next"` ya da `"prev"` |
+| `obs` | `{ "type": "obs", "scene": "Oyun" }` ya da `{ "type": "obs", "request": "ToggleRecord" }` | OBS sahnesi ya da obs-websocket isteği (`ToggleStream`, `ToggleInputMute`, `SaveReplayBuffer` …) |
+
+#### Tuş adları (`keys` için)
+
+- Değiştiriciler: `ctrl`, `shift`, `alt`, `altgr`, `win`
+- Harf ve rakamlar: `a`–`z`, `0`–`9`; F tuşları: `f1`–`f24`
+- `enter`, `esc`, `tab`, `space`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`
+- Ok tuşları: `up`, `down`, `left`, `right`
+- `printscreen`, `pause`, `capslock`, `numlock`, `scrolllock`, `menu`
+- Sayısal klavye: `num0`–`num9`, `numplus`, `numminus`, `nummultiply`, `numdivide`, `numdecimal`
+- Medya: `playpause`, `next`, `prev`, `stop`, `volup`, `voldown`, `mute`
+
+**İpucu:** Bir programa (Discord, OBS, oyun) hiç kullanılmayan bir kısayol ata, örneğin `ctrl+alt+f13`.
+Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçbir şeyle çakışmaz.
+
+## Güvenlik
+
+- Sunucu sadece ev ağından (192.168.x.x, 10.x.x.x vb.) gelen bağlantıları kabul eder, internetten gelenleri reddeder.
+- PIN 5 kez yanlış girilirse o cihaz 1 dakika bekletilir.
+- iPad hiçbir zaman komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
+- Düzenleyici sadece bu bilgisayardan açılır. Tarayıcında açık başka bir web sitesi Control Deck'e istek gönderemez.
+- Modeminde 7700 portunu dışarıya **açma** (port yönlendirme yapma).
+
+## Sorun giderme
+
+| Sorun | Çözüm |
+|---|---|
+| iPad "Bilgisayara ulaşılamıyor" diyor | **📱 iPad'i bağla** penceresindeki ağ denetimine bak (Genel profil ya da güvenlik duvarı). İkisi aynı modemde mi? |
+| Tuş butonları bir programda çalışmıyor | O program **yönetici olarak** çalışıyorsa (bazı oyunlar, Görev Yöneticisi) Windows normal programların ona tuş göndermesine izin vermez. Control Deck'i de yönetici olarak çalıştır |
+| Bir oyun tuşları algılamıyor | Butona `"hold": 80` ekle (tuşları biraz daha uzun basılı tutar) |
+| Butonda kırmızı ❗ var | O butonun ayarında eksik var; butona tıkla, sağda ne olduğu yazar |
+| PIN'i unuttum | Uygulamada **📱 iPad'i bağla** ya da tepsi menüsü |
+| "Port 7700 kullanımda" | Control Deck zaten açık (eski `node server.js` penceresi gibi) ya da başka bir program o portu kullanıyor: `%APPDATA%\Control Deck\ayarlar.json`'da `port` değiştir |
+
+## Geliştirme
+
+Gerekenler: Node.js 22+ ve (yayımlamak için) GitHub CLI (`gh auth login`).
+
+```powershell
+npm install
+npm start            # uygulamayı geliştirme modunda açar
+npm run server       # sadece sunucu, pencere yok (http://127.0.0.1:7700/editor)
+npm run dist         # dist\ klasörüne kurulum dosyası yapar, yayımlamaz
+```
+
+Test için ayrı bir veri klasörü: `DECK_DATA` (uygulama o zaman Windows ile başlamaz), `DECK_PORT`, `DECK_HOST`.
+
+### Yeni sürüm yayımlamak
+
+```powershell
+npm version patch    # 1.0.0 -> 1.0.1 (büyük değişiklikte: minor)
+git push --follow-tags
+npm run release      # kurulum dosyasını derler ve GitHub Releases'e yükler
+```
+
+Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Otomatik güncelleme için depo **herkese açık** olmalı
+(özel depodan indirmek için uygulamanın içine bir GitHub anahtarı koymak gerekirdi).
+
+### Klasörler
+
+| Klasör | Ne işe yarar |
+|---|---|
+| `app/` | Masaüstü uygulaması (Electron): pencere, tepsi, otomatik başlatma, güncellemeler |
+| `lib/deck.js` | Sunucu: PIN, butonlar, canlı güncelleme, düzenleyici API'si |
+| `lib/actions.js` | Eylem türleri, tuş adları, butonların denetimi |
+| `lib/helper.js` + `helper/deck-helper.ps1` | Tuş gönderen, program açan ve uygulama simgelerini çıkaran PowerShell yardımcısı |
+| `lib/obs.js` | OBS WebSocket bağlantısı |
+| `editor/` | Uygulamanın arayüzü (butonları tasarlama) |
+| `public/` | iPad'de açılan panel (iOS 12'deki Safari 12 ile uyumlu düz JavaScript) |
+| `varsayilan-butonlar.json` | İlk kurulumda gelen örnek butonlar |
+| `scripts/` | Simge üretme ve sürüm yayımlama |
