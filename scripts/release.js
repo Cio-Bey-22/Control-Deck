@@ -30,6 +30,19 @@ try {
   process.exit(1);
 } catch { /* no release with this tag yet: good */ }
 
+// GitHub only publishes a release whose tag already exists, so the tag goes up first
+function git(args) {
+  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+if (git(['status', '--porcelain'])) {
+  console.error('Kaydedilmemiş değişiklikler var. Önce commit et ki yayımlanan sürüm depodakiyle aynı olsun.');
+  process.exit(1);
+}
+let tagged = true;
+try { git(['rev-parse', '-q', '--verify', 'refs/tags/' + tag]); } catch { tagged = false; }
+if (!tagged) git(['tag', tag]);
+git(['push', 'origin', 'HEAD', 'refs/tags/' + tag]);
+
 console.log(`Control Deck ${tag} derleniyor ve GitHub'a yükleniyor...`);
 const cli = require.resolve('electron-builder/cli.js');
 const r = spawnSync(process.execPath, [cli, '--win', '--publish', 'always'], {
