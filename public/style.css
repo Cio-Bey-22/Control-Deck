@@ -158,3 +158,6 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; touch-action: mani
 .pad div.fn { background: #1a1d25; color: #9aa3b2; }
 .pad div.ok { background: #2b6cb0; color: #fff; }
 .pad div.down { background: #3b4252; }
+
+/* info tiles (the inside comes from widgets.css) */
+.key.widget { -webkit-align-items: stretch; align-items: stretch; }

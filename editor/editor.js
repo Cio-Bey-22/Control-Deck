@@ -107,6 +107,14 @@ const LIBRARY = [
     { icon: '✋', name: 'Kapatmayı iptal et', make: () => btn('Kapatmayı iptal et', '✋', { type: 'cmd', command: 'shutdown /a' }, { color: '#2f855a' }) },
     { icon: '🖥️', name: 'Komut çalıştır', desc: 'cmd komutu', make: () => btn('Komut', '🖥️', { type: 'cmd', command: '' }), then: 'cmd' },
   ]],
+  ['Sistem bilgisi', [
+    { icon: '💻', name: 'İşlemci (CPU)', desc: 'Kullanım yüzdesi ve grafik', widget: 'cpu' },
+    { icon: '🧠', name: 'Bellek (RAM)', desc: 'Kullanılan / toplam', widget: 'ram' },
+    { icon: '🎮', name: 'Ekran kartı (GPU)', desc: 'Kullanım, sıcaklık, VRAM', widget: 'gpu' },
+    { icon: '💾', name: 'Disk', desc: 'Doluluk ve boş alan', widget: 'disk' },
+    { icon: '🌐', name: 'İnternet hızı', desc: 'İndirme / yükleme', widget: 'net' },
+    { icon: '🕒', name: 'Saat ve tarih', widget: 'clock' },
+  ].map((it) => Object.assign(it, { make: () => ({ widget: it.widget }) }))],
   ['Panel', [
     { icon: '📂', name: 'Klasör', desc: 'İçine buton koyduğun alt sayfa', special: 'folder' },
     { icon: '⇄', name: 'Açık / kapalı butonu', desc: 'İki durumlu, ör. mikrofon', make: () => btn('Mikrofon açık', '🎙️', { type: 'keys', keys: '' }, { color: '#2f855a', toggle: { label: 'Mikrofon kapalı', icon: '🔇', color: '#9b2c2c' } }), then: 'record' },
@@ -121,6 +129,16 @@ const LIBRARY = [
   ]],
 ];
 
+// a sensible thing for an info tile to do when pressed
+const WIDGET_ACTION = {
+  cpu: () => ({ type: 'keys', keys: 'ctrl+shift+esc' }),
+  ram: () => ({ type: 'keys', keys: 'ctrl+shift+esc' }),
+  gpu: () => ({ type: 'keys', keys: 'ctrl+shift+esc' }),
+  disk: (b) => ({ type: 'open', target: (b.drive || 'C:') + '\\' }),
+  net: () => ({ type: 'open', target: 'ms-settings:network' }),
+  clock: () => ({ type: 'open', target: 'ms-clock:' }),
+};
+
 // ---------- state ----------
 
 const S = {
@@ -129,6 +147,7 @@ const S = {
   forceSave: false,  // the file on disk was unreadable: the next save replaces it
   page: 0,
   sel: null,         // index of the selected button on the page
+  area: null,        // { i, w, h }: empty squares picked together (drag across empty squares)
   tab: 'action',     // inspector tab: action | look | toggle
   dirty: false,
   saving: false,
@@ -137,7 +156,7 @@ const S = {
   editCount: 0,
   errors: [],        // [{ page, index, error }] from the server
   fatal: '',
-  keys: [], media: [], info: {}, log: [],
+  keys: [], media: [], info: {}, log: [], drives: [],
   undo: [], redo: [], lastPush: 0,
   apps: null, icons: null, clip: null,
   app: null,         // the desktop app (window.deckApp), null in a browser
@@ -319,6 +338,7 @@ function clean(data) {
       if (b.iconSize === 'm') delete b.iconSize;
       if (!b.fill) delete b.fill;
       if (!b.confirm) delete b.confirm;
+      if (b.span && (b.span.w || 1) <= 1 && (b.span.h || 1) <= 1) delete b.span;
       cleanAction(b.action);
       if (b.toggle) {
         cleanLook(b.toggle);
@@ -417,6 +437,7 @@ async function load(quiet = false) {
   }
   S.keys = r.keys;
   S.media = r.media;
+  S.drives = r.drives || [];
   S.info = r.info;
   S.log = r.log || [];
   S.version = r.version;
@@ -432,6 +453,8 @@ async function load(quiet = false) {
   renderAll();
   if (!r.parseError) runCheck();
   if (quiet) toast('Butonlar dışarıda değişti, yeniden yüklendi');
+  const st = await api('GET', '/api/editor/stats');
+  if (st.history) { DeckWidgets.load(st.history); DeckWidgets.refresh($('#grid')); }
 }
 
 async function refreshInfo() {
@@ -449,6 +472,10 @@ function listen() {
     if (S.saving || !d.v || d.v === S.version) return;
     if (!S.dirty) load(true);
     else toast('Butonlar dışarıda değişti. Kaydederken hangisinin kalacağı sorulacak.', true);
+  });
+  es.addEventListener('stats', (ev) => {
+    try { DeckWidgets.add(JSON.parse(ev.data)); } catch (e) { return; }
+    DeckWidgets.refresh(document);
   });
   es.addEventListener('clients', (ev) => {
     try { S.info.clients = JSON.parse(ev.data).count; } catch (e) { return; }
@@ -586,10 +613,58 @@ function renderPageHead() {
   $('#page-hidden').checked = !!curPage().hidden;
 }
 
+// ---------- squares: big buttons cover several (layout math shared with the iPad, in /widgets.js) ----------
+
+const pageLayout = (page) => DeckWidgets.layout(page.buttons, S.data.grid.columns, S.data.grid.rows);
+const spanOf = (b) => DeckWidgets.spanOf(b);
+
 function gridSize(page) {
+  const L = pageLayout(page);
+  return { cols: L.cols, rows: L.rows };
+}
+
+/** Squares in use: by a button or under a big one. `except`: leave that button's own squares out. */
+function takenSquares(page, except = null) {
+  const L = pageLayout(page);
+  const set = new Set();
+  for (const it of L.items) {
+    if (!it.b || it.i === except) continue;
+    for (let y = 0; y < it.h; y++) for (let x = 0; x < it.w; x++) set.add((it.r + y) * L.cols + it.c + x);
+  }
+  return set;
+}
+
+function fitsAt(page, index, w, h, except = null) {
   const cols = S.data.grid.columns;
-  const rows = Math.max(S.data.grid.rows, Math.ceil(page.buttons.length / cols));
-  return { cols, rows };
+  const r = Math.floor(index / cols);
+  const c = index % cols;
+  if (c + w > cols) return false;
+  const taken = takenSquares(page, except);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (taken.has((r + y) * cols + c + x)) return false;
+  return true;
+}
+
+/** The first place (from `from` on) where a w x h button fits; past the last row if need be. */
+function findSpot(page, w = 1, h = 1, from = 0) {
+  const cols = S.data.grid.columns;
+  w = Math.min(w, cols);
+  const taken = takenSquares(page);
+  for (let i = from; ; i++) {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    if (c + w > cols) continue;
+    let ok = true;
+    for (let y = 0; y < h && ok; y++) for (let x = 0; x < w; x++) if (taken.has((r + y) * cols + c + x)) { ok = false; break; }
+    if (ok) return i;
+  }
+}
+
+/** How many squares big buttons lose because something is in the way (0 when every one has its full size). */
+function lostSquares(buttons) {
+  const L = DeckWidgets.layout(buttons, S.data.grid.columns, S.data.grid.rows);
+  let lost = 0;
+  for (const it of L.items) if (it.b) { const s = spanOf(it.b); lost += s.w * s.h - it.w * it.h; }
+  return lost;
 }
 
 function renderGrid() {
@@ -607,9 +682,10 @@ function renderGrid() {
   const grid = $('#grid');
   grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
-  const cells = [];
-  for (let i = 0; i < cols * rows; i++) cells.push(renderCell(page.buttons[i] || null, i));
+  const cells = pageLayout(page).items.map(renderCell);
+  if (S.area) cells.push(areaBox(S.area, true));
   grid.replaceChildren(...cells);
+  DeckWidgets.fitAll(grid);
 
   $('#pv-title').textContent = page.name;
   renderClock();
@@ -636,7 +712,17 @@ function lookOf(b, alt) {
   return { label: pick('label'), icon: pick('icon'), color: pick('color'), textColor: pick('textColor') };
 }
 
+function tileNode(b) {
+  const bg = b.color || (S.data && S.data.style.keyColor);
+  const key = h('div', { class: 'key widget' + (!b.textColor && isLight(bg) ? ' light' : '') });
+  if (b.color) key.style.backgroundColor = b.color;
+  if (b.textColor) key.style.color = b.textColor;
+  key.append(DeckWidgets.create(b));
+  return key;
+}
+
 function keyNode(b, { alt = false } = {}) {
+  if (b.widget) return tileNode(b);
   const L = lookOf(b, alt);
   const img = IMAGE.test(L.icon);
   const cls = ['key'];
@@ -655,9 +741,17 @@ function keyNode(b, { alt = false } = {}) {
   return key;
 }
 
-function renderCell(b, i) {
+function renderCell(it) {
+  const { b, i } = it;
   const cell = h('div', { class: 'cell' + (b ? '' : ' empty') + (S.sel === i ? ' sel' : ''), 'data-i': String(i) });
-  if (b) {
+  DeckWidgets.place(cell, it);
+  if (b && b.widget) {
+    const key = tileNode(b);
+    const errs = errorsAt(S.page, i);
+    if (errs.length) { key.append(h('div', { class: 'warn', text: '!' })); key.title = errs[0].error; }
+    if (b.action) key.append(h('div', { class: 'type', text: TYPE_ICON[b.action.type] || '' }));
+    cell.append(key);
+  } else if (b) {
     const errs = errorsAt(S.page, i);
     const key = keyNode(b, { alt: S.sel === i && S.tab === 'toggle' });
     if (b.confirm) key.append(h('div', { class: 'badge hold', text: 'BASILI TUT' }));
@@ -681,8 +775,9 @@ function refreshMini() {
   const b = selButton();
   if (!mini || !mini.isConnected || !b) return;
   mini.replaceChildren(keyNode(b, { alt: S.tab === 'toggle' }));
+  DeckWidgets.fitAll(mini);
   const title = $('.insp-title b');
-  if (title) title.textContent = b.label || b.icon || 'Buton';
+  if (title) title.textContent = b.widget ? DeckWidgets.titleOf(b) : b.label || b.icon || 'Buton';
 }
 
 function flashCell(index, ok) {
@@ -719,14 +814,93 @@ function renderActivity() {
   list.scrollTop = list.scrollHeight;
 }
 
-// ---------- dragging: buttons between squares and pages, actions from the library ----------
+// ---------- dragging: buttons between squares and pages, actions from the library, picking an area ----------
 
 let pointer = null;
 
-function dropTargetAt(x, y) {
+/** The outline of picked squares (or of where a dragged big button would land), laid over the grid. */
+function areaBox(a, picked, bad = false) {
+  const cols = S.data.grid.columns;
+  const box = h('div', { class: 'area-box' + (picked ? ' picked' : '') + (bad ? ' bad' : '') },
+    picked || a.w * a.h > 1 ? h('span', { text: `${a.w} × ${a.h}` }) : null);
+  DeckWidgets.place(box, { r: Math.floor(a.i / cols), c: a.i % cols, w: a.w, h: a.h });
+  return box;
+}
+
+/** The square (or big button) under the pointer; in the thin gap between squares, the nearest one. */
+function cellAt(x, y) {
   const el = document.elementFromPoint(x, y);
   const cell = el && el.closest('#grid .cell');
+  if (cell || !el || !el.closest('#grid')) return cell || null;
+  let best = null;
+  let bestD = Infinity;
+  for (const c of document.querySelectorAll('#grid .cell')) {
+    const r = c.getBoundingClientRect();
+    const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+
+/** Squares from the one the drag started on to the one under the pointer (a big button counts whole). */
+function areaFrom(p, x, y) {
+  const cell = cellAt(x, y);
+  if (!cell) return p.area || null;
+  const cols = S.data.grid.columns;
+  const r0 = Math.floor(p.from / cols);
+  const c0 = p.from % cols;
+  const i = Number(cell.getAttribute('data-i'));
+  const b = curPage().buttons[i];
+  const s = b ? pageLayout(curPage()).items.find((it) => it.i === i) : { w: 1, h: 1 };
+  const r1 = Math.floor(i / cols);
+  const c1 = i % cols;
+  const top = Math.min(r0, r1);
+  const left = Math.min(c0, c1);
+  const bottom = Math.max(r0, r1 + s.h - 1);
+  const right = Math.max(c0, c1 + s.w - 1);
+  const a = { i: top * cols + left, w: right - left + 1, h: bottom - top + 1 };
+  a.ok = fitsAt(curPage(), a.i, a.w, a.h);
+  return a;
+}
+
+function showArea(p, a) {
+  if (p.box) p.box.remove();
+  p.box = a ? areaBox(a, false, !a.ok) : null;
+  if (p.box) $('#grid').append(p.box);
+}
+
+/** Where a dragged button lands: on another button = swap; on free squares = there, keeping the grip. */
+function landingOf(p, t, x, y) {
+  const page = curPage();
+  const cols = S.data.grid.columns;
+  let to = t.cell;
+  const own = to === p.from;
+  if (own) {
+    // still over its old place: which of its squares is under the pointer
+    const it = pageLayout(page).items.find((q) => q.i === p.from) || { w: 1, h: 1 };
+    const r = t.el.getBoundingClientRect();
+    const sx = Math.min(it.w - 1, Math.max(0, Math.floor(((x - r.left) / r.width) * it.w)));
+    const sy = Math.min(it.h - 1, Math.max(0, Math.floor(((y - r.top) / r.height) * it.h)));
+    to = p.from + sy * cols + sx;
+  }
+  if ((own || !page.buttons[to]) && (p.gx || p.gy)) {
+    const r = Math.max(0, Math.floor(to / cols) - p.gy);
+    const c = Math.max(0, to % cols - p.gx);
+    to = r * cols + c;
+  }
+  const trial = page.buttons.slice();
+  const a = trial[p.from] || null;
+  const b = trial[to] || null;
+  setAt(trial, to, a);
+  setAt(trial, p.from, b);
+  const s = spanOf(a);
+  return { to, w: s.w, h: s.h, ok: to !== p.from && lostSquares(trial) <= lostSquares(page.buttons) };
+}
+
+function dropTargetAt(x, y) {
+  const cell = cellAt(x, y);
   if (cell) return { el: cell, cell: Number(cell.getAttribute('data-i')) };
+  const el = document.elementFromPoint(x, y);
   const li = el && el.closest('#pages li');
   if (li) return { el: li, page: Number(li.getAttribute('data-p')) };
   return null;
@@ -742,6 +916,9 @@ function startDrag(p) {
     size = { w: r.width, h: r.height };
     p.dx = p.x - r.left;
     p.dy = p.y - r.top;
+    const it = pageLayout(curPage()).items.find((x) => x.i === p.from) || { w: 1, h: 1 };
+    p.gx = Math.min(it.w - 1, Math.floor((p.dx / r.width) * it.w)); // which square of a big button was grabbed
+    p.gy = Math.min(it.h - 1, Math.floor((p.dy / r.height) * it.h));
     content = p.el.firstChild.cloneNode(true);
     p.el.classList.add('dragging');
   } else {
@@ -763,19 +940,35 @@ window.addEventListener('pointermove', (e) => {
   if (!p) return;
   if (!p.started) {
     if (Math.abs(e.clientX - p.x) < 6 && Math.abs(e.clientY - p.y) < 6) return;
-    if (p.kind === 'cell' && !curPage().buttons[p.from]) return; // an empty square cannot be dragged
-    startDrag(p);
+    if (p.kind === 'cell' && !curPage().buttons[p.from]) {
+      // dragging across empty squares picks them together, for a big button or an info tile
+      p.kind = 'area';
+      p.started = true;
+      if (S.area) { S.area = null; renderGrid(); }
+    } else {
+      startDrag(p);
+    }
+  }
+  if (p.kind === 'area') {
+    p.area = areaFrom(p, e.clientX, e.clientY);
+    showArea(p, p.area);
+    return;
   }
   p.ghost.style.transform = `translate(${e.clientX - p.dx}px, ${e.clientY - p.dy}px)`;
   const t = dropTargetAt(e.clientX, e.clientY);
   if (p.target && (!t || t.el !== p.target.el)) p.target.el.classList.remove('over', 'drop');
-  if (t && t.cell !== undefined && (p.kind === 'lib' || t.cell !== p.from)) t.el.classList.add('over');
+  if (t && t.cell !== undefined && p.kind === 'lib') t.el.classList.add('over');
   if (t && t.page !== undefined && p.kind === 'cell' && t.page !== S.page) t.el.classList.add('drop');
+  if (p.kind === 'cell') {
+    p.land = t && t.cell !== undefined ? landingOf(p, t, e.clientX, e.clientY) : null;
+    showArea(p, p.land && p.land.to !== p.from ? { i: p.land.to, w: p.land.w, h: p.land.h, ok: p.land.ok } : null);
+  }
   p.target = t;
 });
 
 function endDrag(p) {
   if (p.ghost) p.ghost.remove();
+  if (p.box) p.box.remove();
   if (p.el) p.el.classList.remove('dragging');
   if (p.target) p.target.el.classList.remove('over', 'drop');
   S.drag = null;
@@ -798,13 +991,17 @@ window.addEventListener('pointerup', (e) => {
     return;
   }
   endDrag(p);
+  if (p.kind === 'area') { pickArea(p.area); return; }
   const t = dropTargetAt(e.clientX, e.clientY);
   if (p.kind === 'lib') {
     if (t && t.cell !== undefined) placeLibrary(p.item, t.cell);
     return;
   }
-  if (t && t.cell !== undefined) moveButton(p.from, t.cell);
-  else if (t && t.page !== undefined) moveToPage(p.from, t.page);
+  if (t && t.cell !== undefined) {
+    const land = landingOf(p, t, e.clientX, e.clientY);
+    if (land.to === p.from) renderGrid();
+    else if (!land.ok) { toast('Oraya sığmıyor: büyük buton için yeterince boş kare yok', true); renderGrid(); } else moveButton(p.from, land.to);
+  } else if (t && t.page !== undefined) moveToPage(p.from, t.page);
   else renderGrid();
 });
 
@@ -991,9 +1188,7 @@ function duplicatePage(i) {
 }
 
 function firstEmpty(page) {
-  const { cols, rows } = gridSize(page);
-  for (let i = 0; i < cols * rows; i++) if (!page.buttons[i]) return i;
-  return page.buttons.length;
+  return findSpot(page);
 }
 
 /** A folder is a page hidden from the tabs, opened by a button; the panel shows ‹ Geri on it. */
@@ -1026,7 +1221,26 @@ function newButton() {
   return { label: 'Yeni buton', icon: '⭐', action: DEFAULT_ACTION.open() };
 }
 
+function pickArea(a) {
+  if (!a) { renderGrid(); return; }
+  if (!a.ok) { toast('Sadece boş kareleri seçebilirsin: seçtiğin alanda buton var', true); renderGrid(); return; }
+  if (a.w * a.h === 1) { clickCell(a.i); return; }
+  S.area = { i: a.i, w: a.w, h: a.h };
+  S.sel = null;
+  renderGrid();
+  renderInspector();
+}
+
+/** Puts a new button (or info tile) on the picked squares; it covers all of them. */
+function fillArea(make, tab = 'action') {
+  const a = S.area;
+  if (!a) return;
+  const b = Object.assign(make, { span: { w: a.w, h: a.h } });
+  edit(() => { setAt(curPage().buttons, a.i, b); S.sel = a.i; S.area = null; S.tab = b.widget ? 'widget' : tab; });
+}
+
 function clickCell(i) {
+  S.area = null;
   const page = curPage();
   if (!page.buttons[i]) {
     edit(() => { setAt(page.buttons, i, newButton()); S.sel = i; S.tab = 'action'; });
@@ -1039,20 +1253,33 @@ function clickCell(i) {
 
 function deselect() {
   S.sel = null;
+  S.area = null;
   renderGrid();
   renderInspector();
 }
 
 function addFromLibrary(item) {
-  placeLibrary(item, firstEmpty(curPage()));
+  if (S.area && item.special !== 'folder') {
+    fillArea(item.make());
+    if (item.then) requestAnimationFrame(() => runThen(item.then));
+    return;
+  }
+  const page = curPage();
+  // an info tile likes two squares side by side
+  const wide = item.widget && findSpot(page, 2, 1) < gridSize(page).cols * gridSize(page).rows;
+  placeLibrary(item, wide ? findSpot(page, 2, 1) : firstEmpty(page));
 }
 
 function placeLibrary(item, index) {
+  S.area = null;
   if (item.special === 'folder') { createFolder(index, false); return; }
   const page = curPage();
-  const replaced = !!page.buttons[index];
-  edit(() => { setAt(page.buttons, index, item.make()); S.sel = index; S.tab = 'action'; });
-  if (replaced) toast('Buton değiştirildi (geri almak için Ctrl+Z)');
+  const old = page.buttons[index];
+  const b = item.make();
+  if (old && old.span) b.span = copy(old.span); // takes the place of a big button: just as big
+  else if (b.widget && fitsAt(page, index, 2, 1)) b.span = { w: 2, h: 1 };
+  edit(() => { setAt(page.buttons, index, b); S.sel = index; S.tab = b.widget ? 'widget' : 'action'; });
+  if (old) toast('Buton değiştirildi (geri almak için Ctrl+Z)');
   if (item.then) requestAnimationFrame(() => runThen(item.then));
 }
 
@@ -1081,35 +1308,39 @@ function moveToPage(from, pageIndex) {
   const b = curPage().buttons[from];
   if (!b) return;
   const target = S.data.pages[pageIndex];
+  const s = spanOf(b);
+  const slot = findSpot(target, s.w, s.h);
   edit(() => {
     curPage().buttons[from] = null;
-    let slot = target.buttons.findIndex((x) => !x);
-    if (slot < 0) slot = target.buttons.length;
     setAt(target.buttons, slot, b);
     S.sel = null;
   });
   toast(`"${b.label || 'Buton'}" → ${target.name} sayfasına taşındı`);
 }
 
-function nextEmptyAfter(start) {
-  const list = curPage().buttons;
-  const { cols, rows } = gridSize(curPage());
-  for (let i = start + 1; i < Math.max(cols * rows, list.length + 1); i++) if (!list[i]) return i;
-  const any = list.findIndex((x) => !x);
-  return any < 0 ? list.length : any;
+/** A free place after `start` for a w x h button; an earlier gap if the page is full after it. */
+function nextEmptyAfter(start, w = 1, h = 1) {
+  const page = curPage();
+  const { cols, rows } = gridSize(page);
+  const after = findSpot(page, w, h, start + 1);
+  if (after < cols * rows) return after;
+  const any = findSpot(page, w, h, 0);
+  return any < cols * rows ? any : after;
 }
 
 function duplicateSel() {
   const b = selButton();
   if (!b) return;
-  const slot = nextEmptyAfter(S.sel);
+  const s = spanOf(b);
+  const slot = nextEmptyAfter(S.sel, s.w, s.h);
   edit(() => { setAt(curPage().buttons, slot, copy(b)); S.sel = slot; });
 }
 
 function pasteButton() {
   if (!S.clip) return;
-  const slot = S.sel === null ? firstEmpty(curPage()) : nextEmptyAfter(S.sel);
-  edit(() => { setAt(curPage().buttons, slot, copy(S.clip)); S.sel = slot; });
+  const s = spanOf(S.clip);
+  const slot = S.sel === null ? findSpot(curPage(), s.w, s.h) : nextEmptyAfter(S.sel, s.w, s.h);
+  edit(() => { setAt(curPage().buttons, slot, copy(S.clip)); S.sel = slot; S.area = null; });
   toast('Buton yapıştırıldı');
 }
 
@@ -1126,26 +1357,33 @@ function renderInspector() {
   if (!b) {
     S.els.errorBox = null;
     S.els.mini = null;
-    renderLibrary(box);
+    if (S.area) renderAreaPanel(box);
+    else renderLibrary(box);
     return;
   }
-  if (!b.action || typeof b.action !== 'object') b.action = DEFAULT_ACTION.open();
+  if (!b.widget && (!b.action || typeof b.action !== 'object')) b.action = DEFAULT_ACTION.open();
+  if (b.widget && S.tab === 'toggle') S.tab = 'widget';
+  if (!b.widget && S.tab === 'widget') S.tab = 'action';
 
   const mini = h('div', { class: 'mini-key' });
   S.els.mini = mini;
   const head = h('div', { class: 'insp-head' }, mini,
-    h('div', { class: 'insp-title' }, h('b', { text: b.label || b.icon || 'Buton' }), h('span', { text: `${curPage().name} · ${S.sel + 1}. kare` })),
+    h('div', { class: 'insp-title' }, h('b', { text: b.widget ? DeckWidgets.titleOf(b) : b.label || b.icon || 'Buton' }), h('span', { text: `${curPage().name} · ${S.sel + 1}. kare` })),
     h('button', { class: 'ghost icon', text: '✕', title: 'Kapat (Esc)', onclick: deselect }));
-  const tabs = h('div', { class: 'itabs' }, [['action', '⚡ Eylem'], ['look', '🎨 Görünüş'], ['toggle', '⇄ İki durum' + (b.toggle ? ' ●' : '')]].map(([id, text]) =>
+  const tabList = b.widget
+    ? [['widget', '📊 Bilgi'], ['look', '🎨 Görünüş'], ['action', '⚡ Basınca' + (b.action ? ' ●' : '')]]
+    : [['action', '⚡ Eylem'], ['look', '🎨 Görünüş'], ['toggle', '⇄ İki durum' + (b.toggle ? ' ●' : '')]];
+  const tabs = h('div', { class: 'itabs' }, tabList.map(([id, text]) =>
     h('button', { class: 'itab' + (S.tab === id ? ' on' : ''), text, onclick: () => { S.tab = id; renderInspector(); renderGrid(); } })));
   const body = h('div', { class: 'insp-body' });
   S.els.errorBox = h('div', { class: 'errbox', hidden: true });
   const actions = h('div', { class: 'insp-actions' },
-    testButton(b),
+    b.action ? testButton(b) : h('span', { class: 'grow' }),
     h('button', { text: '⧉ Çoğalt', title: 'Bu butonun bir kopyasını yap (Ctrl+D)', onclick: duplicateSel }),
     h('button', { class: 'danger', text: '🗑 Sil', title: 'Butonu sil (Delete)', onclick: removeSel }));
 
   if (S.tab === 'look') lookTab(body, b);
+  else if (S.tab === 'widget') widgetTab(body, b);
   else if (S.tab === 'toggle') toggleTab(body, b);
   else actionTab(body, b);
 
@@ -1154,7 +1392,7 @@ function renderInspector() {
   renderErrorBox();
 }
 
-function renderLibrary(box) {
+function renderLibrary(box, top = null) {
   const list = h('div');
   const draw = () => {
     const q = S.libQuery.trim().toLocaleLowerCase('tr');
@@ -1169,10 +1407,81 @@ function renderLibrary(box) {
   };
   const search = h('input', { class: 'search', placeholder: '🔍 Eylem ara…', value: S.libQuery, oninput: (e) => { S.libQuery = e.target.value; draw(); } });
   box.replaceChildren(h('div', { class: 'lib' },
-    h('h2', { text: 'Eylemler' }),
-    hint('Bir eylemi ortadaki bir kareye sürükle ya da tıkla (ilk boş kareye eklenir). Bir butona tıklarsan ayarları burada açılır.'),
+    ...(top || [
+      h('h2', { text: 'Eylemler' }),
+      hint('Bir eylemi ortadaki bir kareye sürükle ya da tıkla (ilk boş kareye eklenir). Bir butona tıklarsan ayarları burada açılır. Boş kareler üzerinde sürükleyerek birkaç kareyi birlikte seçebilirsin.'),
+    ]),
     search, list));
   draw();
+}
+
+/** Empty squares picked together: put an info tile or a big button on them. */
+function renderAreaPanel(box) {
+  const a = S.area;
+  const head = h('div', { class: 'insp-head' },
+    h('div', { class: 'area-badge', text: `${a.w}×${a.h}` }),
+    h('div', { class: 'insp-title' }, h('b', { text: `Seçili alan: ${a.w} × ${a.h}` }), h('span', { text: `${a.w * a.h} kare birlikte` })),
+    h('button', { class: 'ghost icon', text: '✕', title: 'Vazgeç (Esc)', onclick: deselect }));
+  renderLibrary(box, [
+    head,
+    h('h2', { text: '📊 Buraya sistem bilgisi koy' }),
+    widgetPicker(null, (type) => fillArea({ widget: type })),
+    h('h2', { text: 'Ya da büyük bir buton' }),
+    h('button', { class: 'primary', text: '⭐ Büyük buton yap', onclick: () => fillArea(newButton()) }),
+    hint('Aşağıdaki eylemlerden birine tıklarsan da bu alanı kaplayan bir buton olur.'),
+  ]);
+}
+
+function widgetPicker(current, onPick) {
+  return h('div', { class: 'wtypes' }, DeckWidgets.ORDER.map((type) => {
+    const T = DeckWidgets.TYPES[type];
+    return h('button', { class: 'wtype' + (current === type ? ' on' : ''), onclick: () => onPick(type) },
+      h('span', { class: 'wi', text: T.icon }), h('span', { text: T.name }));
+  }));
+}
+
+const WIDGET_HINT = {
+  cpu: 'İşlemcinin ne kadar meşgul olduğu. 2 saniyede bir yenilenir; kutu 2 kare ya da daha büyükse son 2 dakikanın grafiği de çizilir.',
+  ram: 'Kullanılan ve toplam bellek (RAM).',
+  gpu: 'Ekran kartının kullanımı, sıcaklığı ve belleği. NVIDIA ekran kartlarında çalışır.',
+  disk: 'Diskin ne kadar dolu olduğu ve kalan boş alan.',
+  net: 'Bu bilgisayarın o anki indirme (↓) ve yükleme (↑) hızı.',
+  clock: 'iPad\'in kendi saati ve tarihi.',
+};
+
+/** How many squares a button covers: it takes the empty squares to its right and below. */
+function sizeField(b) {
+  const page = curPage();
+  const index = S.sel;
+  const cols = S.data.grid.columns;
+  const s = spanOf(b);
+  const maxW = Math.max(s.w, Math.min(4, cols - (index % cols)));
+  const setSize = (w, hh) => {
+    if (!fitsAt(page, index, w, hh, index)) {
+      toast(w > s.w ? 'Sağdaki kareler dolu: önce oradaki butonları taşı' : 'Alttaki kareler dolu: önce oradaki butonları taşı', true);
+      return;
+    }
+    edit(() => { if (w === 1 && hh === 1) delete b.span; else b.span = { w, h: hh }; }, { after: () => { renderGrid(); renderInspector(); } });
+  };
+  const opts = (n) => Array.from({ length: n }, (_, k) => [k + 1, String(k + 1)]);
+  return field('Boyut (kaç kare)',
+    h('div', { class: 'size-grid' },
+      h('span', { class: 'size-label', text: 'Genişlik' }), seg(opts(maxW), s.w, (v) => setSize(v, s.h)),
+      h('span', { class: 'size-label', text: 'Yükseklik' }), seg(opts(4), s.h, (v) => setSize(s.w, v))));
+}
+
+function widgetTab(body, b) {
+  const rerender = () => { renderGrid(); renderInspector(); };
+  body.append(field('Ne gösterilsin?', widgetPicker(b.widget, (type) => edit(() => {
+    b.widget = type;
+    if (type === 'disk') b.drive = b.drive || 'C:';
+    else delete b.drive;
+  }, { after: rerender }))));
+  if (b.widget === 'disk') {
+    const drives = S.drives.length ? S.drives : ['C:'];
+    body.append(field('Hangi disk?', select(drives.map((d) => [d, d + ' sürücüsü']), b.drive || 'C:', (v) => edit(() => { b.drive = v; }, { after: rerender }))));
+  }
+  body.append(sizeField(b), hint(WIDGET_HINT[b.widget] || ''));
 }
 
 function libItem(item) {
@@ -1190,6 +1499,17 @@ function libItem(item) {
 }
 
 function actionTab(body, b) {
+  if (b.widget && !b.action) {
+    body.append(
+      h('div', { class: 'callout' },
+        h('p', { text: 'Bu bilgi kutusuna basınca şu an bir şey olmuyor.' }),
+        h('p', { class: 'hint', text: 'İstersen basınca bir eylem çalışsın; örneğin işlemci kutusuna basınca Görev Yöneticisi açılsın.' })),
+      h('button', { class: 'primary', text: '⚡ Basınca bir şey yapsın', onclick: () => edit(() => { b.action = (WIDGET_ACTION[b.widget] || DEFAULT_ACTION.open)(b); }, { after: () => { renderInspector(); renderGrid(); } }) }));
+    return;
+  }
+  if (b.widget) {
+    body.append(h('button', { class: 'ghost', style: 'margin-bottom:12px', text: '✕ Eylemi kaldır (basınca bir şey olmasın)', onclick: () => edit(() => { delete b.action; }, { after: () => { renderInspector(); renderGrid(); } }) }));
+  }
   const wrap = h('div', { class: 'action' });
   body.append(wrap);
   renderAction(wrap, b.action, { button: b, root: true });
@@ -1200,12 +1520,25 @@ function actionTab(body, b) {
 
 function lookTab(body, b) {
   const rerender = () => { renderGrid(); renderInspector(); };
+  if (b.widget) {
+    body.append(
+      field('Başlık', h('input', {
+        id: 'f-label', value: b.label || '', placeholder: DeckWidgets.titleOf({ widget: b.widget, drive: b.drive }), maxLength: 40, style: 'width: 100%',
+        oninput: (e) => setter(b, 'label')(e.target.value),
+      })),
+      sizeField(b),
+      colorField(b, 'textColor', 'Yazı rengi', TEXT_COLORS, 'Otomatik'),
+      iconField(b, { empty: (DeckWidgets.TYPES[b.widget] || {}).icon || '⭐' }),
+      colorField(b, 'color', 'Arka plan rengi', COLORS, 'Varsayılan'));
+    return;
+  }
   const isImage = IMAGE.test(b.icon || '');
   body.append(
     field('Yazı', h('input', {
       id: 'f-label', value: b.label || '', placeholder: 'Boş bırakırsan sadece simge görünür', maxLength: 40, style: 'width: 100%',
       oninput: (e) => setter(b, 'label')(e.target.value),
     })),
+    sizeField(b),
     field('Yazının yeri ve boyutu', row(
       seg([['bottom', 'Altta'], ['top', 'Üstte']], b.labelPos || 'bottom', (v) => edit(() => { b.labelPos = v; }, { after: rerender })),
       seg([['s', 'Küçük'], ['m', 'Orta'], ['l', 'Büyük']], b.textSize || 'm', (v) => edit(() => { b.textSize = v; }, { after: rerender })))),
@@ -1927,7 +2260,7 @@ window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && key === 's') { e.preventDefault(); save(); return; }
   if (!$('#modal').hidden) { if (e.key === 'Escape' && S.modalClose) S.modalClose(); return; }
   if (inField()) return;
-  if (e.ctrlKey && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); } else if (e.ctrlKey && key === 'y') { e.preventDefault(); redo(); } else if (e.ctrlKey && key === 'd') { e.preventDefault(); duplicateSel(); } else if (e.key === 'Delete' && selButton()) { e.preventDefault(); removeSel(); } else if (e.key === 'Escape' && S.sel !== null) deselect();
+  if (e.ctrlKey && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); } else if (e.ctrlKey && key === 'y') { e.preventDefault(); redo(); } else if (e.ctrlKey && key === 'd') { e.preventDefault(); duplicateSel(); } else if (e.key === 'Delete' && selButton()) { e.preventDefault(); removeSel(); } else if (e.key === 'Escape' && (S.sel !== null || S.area)) deselect();
 });
 
 // Ctrl+C / Ctrl+V copy a whole button; a copied picture pasted onto a selected button becomes its icon

@@ -78,6 +78,7 @@
       hideNotice();
       $('login').hidden = true;
       render(false);
+      if (hasWidgets(r)) loadStats();
       if (r.error) toast(r.error, true);
       connectEvents();
     }, function () {
@@ -111,6 +112,13 @@
       // the app saves every change by itself, so the panel follows along quietly
       if (!state.config || d.v !== state.config.v) loadConfig();
     });
+    // fresh system info for the info tiles (every 2 seconds while a tile needs it)
+    es.addEventListener('stats', function (ev) {
+      var d = null;
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      DeckWidgets.add(d);
+      DeckWidgets.refresh(grid);
+    });
     // a two-state button changed state (pressed here or on another device)
     es.addEventListener('state', function (ev) {
       var d = {};
@@ -134,7 +142,10 @@
     var page = currentPage();
     if (!old || !page) return null;
     var el = makeKey(page.buttons[index], index);
+    el.style.gridColumn = old.style.gridColumn;
+    el.style.gridRow = old.style.gridRow;
     grid.replaceChild(el, old);
+    DeckWidgets.fitAll(el);
     return el;
   }
 
@@ -175,16 +186,33 @@
     grid.style.gap = st.gap + 'px';
     grid.style.paddingTop = st.bar || page.hidden ? '2px' : '16px';
 
+    // squares in reading order; big buttons cover several. Held upright, the iPad turns the layout on its side
+    // (with big buttons) or simply wraps the buttons into fewer columns (without).
     var landscape = window.innerWidth >= window.innerHeight;
-    var cols = landscape ? cfg.grid.columns : cfg.grid.rows;
-    var rows = landscape ? cfg.grid.rows : cfg.grid.columns;
-    var n = page.buttons.length;
-    if (n > cols * rows) rows = Math.ceil(n / cols);
+    var L = DeckWidgets.layout(page.buttons, cfg.grid.columns, cfg.grid.rows);
+    var placed = landscape || DeckWidgets.hasBig(L);
+    if (!landscape && placed) L = DeckWidgets.transpose(L);
+    var cols = L.cols, rows = L.rows;
+    if (!placed) {
+      cols = cfg.grid.rows;
+      rows = Math.max(cfg.grid.columns, Math.ceil(page.buttons.length / cols));
+    }
+    state.cols = cols;
+    state.rows = rows;
 
     grid.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
     grid.style.gridTemplateRows = 'repeat(' + rows + ', minmax(0, 1fr))';
     grid.innerHTML = '';
-    for (var i = 0; i < cols * rows; i++) grid.appendChild(makeKey(page.buttons[i], i));
+    if (placed) {
+      for (var k = 0; k < L.items.length; k++) {
+        var it = L.items[k];
+        var el = makeKey(it.b, it.i);
+        DeckWidgets.place(el, it);
+        grid.appendChild(el);
+      }
+    } else {
+      for (var i = 0; i < cols * rows; i++) grid.appendChild(makeKey(page.buttons[i], i));
+    }
 
     renderTabs(st);
     sizeKeys();
@@ -210,6 +238,8 @@
     var st = styleOf(state.config);
     el.style.borderRadius = st.radius + 'px';
     if (!b) { el.className = 'key empty'; return el; }
+
+    if (b.widget) return makeTile(el, b, st);
 
     var L = lookOf(b);
     var isImage = IMAGE.test(L.icon);
@@ -269,6 +299,45 @@
     return el;
   }
 
+  /** An info tile: live system info instead of an icon (widgets.js draws the inside). */
+  function makeTile(el, b, st) {
+    var bg = b.color || st.keyColor;
+    var cls = ['key', 'widget'];
+    if (bg) el.style.backgroundColor = bg;
+    if (b.textColor) el.style.color = b.textColor;
+    else if (bg && isLight(bg)) cls.push('light');
+    if (b.idle) cls.push('idle');
+    if (b.error) cls.push('broken');
+    el.className = cls.join(' ');
+    el.appendChild(DeckWidgets.create(b));
+    if (b.error) {
+      var warn = document.createElement('div');
+      warn.className = 'warn';
+      warn.textContent = '!';
+      el.appendChild(warn);
+    }
+    var ring = document.createElement('div');
+    ring.className = 'ring';
+    el.appendChild(ring);
+    return el;
+  }
+
+  function hasWidgets(cfg) {
+    for (var p = 0; p < cfg.pages.length; p++) {
+      var list = cfg.pages[p].buttons;
+      for (var i = 0; i < list.length; i++) if (list[i] && list[i].widget && list[i].widget !== 'clock') return true;
+    }
+    return false;
+  }
+
+  function loadStats() {
+    api('GET', '/api/stats').then(function (r) {
+      if (r.status !== 200 || !r.history) return;
+      DeckWidgets.load(r.history);
+      DeckWidgets.refresh(grid);
+    }, function () { /* the next sample comes in 2 seconds anyway */ });
+  }
+
   function isLight(color) {
     var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color);
     if (!m) return false;
@@ -280,10 +349,15 @@
 
   // icon and label sizes follow the button size, so 3x2 and 8x4 grids both look right
   function sizeKeys() {
-    var first = grid.firstChild;
-    if (!first) return;
-    var s = Math.min(first.offsetWidth, first.offsetHeight);
-    if (!s) return;
+    // the size of one square (the first child may be a big button)
+    var cs = window.getComputedStyle(grid);
+    var gap = parseFloat(cs.columnGap || cs.gridColumnGap) || 0;
+    var w = grid.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var h = grid.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    var cols = state.cols || 1, rows = state.rows || 1;
+    var s = Math.min((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows);
+    DeckWidgets.fitAll(grid);
+    if (!s || s < 0) return;
     grid.style.setProperty('--ico', Math.round(s * 0.36) + 'px');
     grid.style.setProperty('--img', Math.round(s * 0.46) + 'px');
     grid.style.setProperty('--lbl', Math.max(11, Math.min(19, Math.round(s * 0.12))) + 'px');
@@ -371,6 +445,7 @@
   function beginPress(el, x, y) {
     cancelPress();
     var b = buttonOf(el);
+    if (b && b.idle) b = null; // an info tile without a press action
     var p = { el: b ? el : null, x: x, y: y, moved: false, held: false, timer: null };
     state.press = p;
     if (!b) return;
@@ -655,11 +730,15 @@
   drawClock();
   setInterval(drawClock, 10000);
 
+  // turning the iPad redraws the page (upright, a page with big buttons is laid out on its side);
+  // older iOS versions can report the new size a moment after "orientationchange", hence the short wait
   var resizeTimer = null;
-  window.addEventListener('resize', function () {
+  function relayout() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () { render(false); }, 120);
-  });
+  }
+  window.addEventListener('resize', relayout);
+  window.addEventListener('orientationchange', relayout);
 
   // iOS drops the connection while the screen is off; reconnect when the panel is visible again
   document.addEventListener('visibilitychange', function () {

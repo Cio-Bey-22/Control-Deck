@@ -302,3 +302,23 @@ details.more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; 
   .page-head, .ipad, .fatal, .center-hint, .activity { width: 100%; }
   #devices { display: none; }
 }
+
+/* ---- big buttons, picked areas and info tiles ---- */
+.area-box {
+  position: relative; z-index: 6; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--accent); background: rgba(59, 130, 246, .12);
+  border-radius: calc(var(--radius, 18) * var(--k) * 1px);
+}
+.area-box.picked { border-style: solid; background: rgba(59, 130, 246, .2); box-shadow: 0 0 0 3px rgba(59, 130, 246, .25); }
+.area-box.bad { border-color: var(--danger); background: rgba(229, 72, 77, .14); }
+.area-box span { font-weight: 700; font-size: 15px; color: #fff; background: rgba(0, 0, 0, .5); padding: 3px 10px; border-radius: 8px; }
+.area-badge { width: 44px; height: 44px; border-radius: 10px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.wtypes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.wtype { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px 8px; font-size: 12px; }
+.wtype .wi { font-size: 22px; line-height: 1; }
+.wtype.on { border-color: var(--accent); background: #1d2a44; color: #fff; }
+.size-grid { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; }
+.size-label { font-size: 12px; color: var(--muted); }
+.key.widget { align-items: stretch; justify-content: flex-start; }
+.insp-actions .grow { flex: 1; }

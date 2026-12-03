@@ -1,7 +1,8 @@
 # Control Deck
 
 Eski bir iPad'i (ya da telefonu) bilgisayarın için Stream Deck benzeri bir buton paneline çevirir.
-Bilgisayarda **Control Deck uygulaması** çalışır. Butonları orada tasarlarsın: renk, resim, kaç satır ve sütun, klasörler, iki durumlu butonlar.
+Bilgisayarda **Control Deck uygulaması** çalışır. Butonları orada tasarlarsın: renk, resim, kaç satır ve sütun, klasörler, iki durumlu butonlar,
+birkaç kareyi kaplayan büyük butonlar ve işlemci / ekran kartı / internet hızı gibi canlı **sistem bilgisi kutucukları**.
 iPad'e bir şey kurmak gerekmez: panel Safari'de açılan bir sayfadır.
 
 ```
@@ -57,9 +58,16 @@ Ortada iPad'in ekranı nasıl görünecekse öyle görünür. Yaptığın her de
   - **⇄ İki durum:** butona her basışta görünüşü değişir (örneğin yeşil "Mikrofon açık" ↔ kırmızı "Mikrofon kapalı"). İstersen 2. durumda başka bir eylem çalışır.
 - **Resim:** bir resim dosyasını bir butonun üstüne sürükle, kopyaladığın resmi Ctrl+V ile yapıştır ya da **Resim yükle**. png, jpg, gif, svg, webp olur; büyük resimler küçültülür.
 - **Sürükle-bırak:** butonların yerini değiştir, ya da soldaki bir sayfanın üstüne bırakıp o sayfaya taşı.
+- **Birkaç kare birden:** boş karelerin üstünde fareyi basılı tutup sürükle; 2, 4 ya da daha fazla kare birlikte seçilir.
+  Sağda **Buraya sistem bilgisi koy** (aşağıda) ya da **Büyük buton yap** çıkar; listeden bir eyleme tıklarsan o da bu alanı kaplayan bir buton olur.
+  Var olan bir butonu büyütmek için: butona tıkla → **Boyut (kaç kare)** → genişlik ve yükseklik. Yanındaki kareler doluysa önce onları taşı.
+- **Sistem bilgisi kutucukları:** **İşlemci** (kullanım %), **Bellek** (RAM), **Ekran kartı** (NVIDIA: kullanım, sıcaklık, VRAM), **Disk** (doluluk, boş yer),
+  **İnternet** (indirme / yükleme hızı) ve **Saat**. 2 saniyede bir yenilenir; 2 kare ya da daha büyük kutucuklarda son 2 dakikanın grafiği çizilir.
+  Kutucuğa basınca bir şey olmaz; istersen **⚡ Basınca** sekmesinden bir eylem verebilirsin (örneğin işlemci kutucuğu Görev Yöneticisi'ni açsın).
 - **▶ Dene:** butonu çalıştırır. Tuş ve yazı eylemlerinde 3 sn bekler; o sürede hedef pencereye geç.
 - **Sayfalar:** **+ Sayfa** alttaki sekmelere yeni sayfa ekler. **+ Klasör** sekmelerde görünmeyen, bir butonla açılan alt sayfa yapar; panelde sol üstte **‹ Geri** çıkar.
-- **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. iPad dikey tutulunca satır ve sütun yer değiştirir.
+- **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. iPad dikey tutulunca satır ve sütun yer değiştirir
+  (büyük buton ya da kutucuk olan sayfa olduğu gibi yan çevrilir, böylece kutucuklar bozulmaz).
 - **Görünüm:** arka plan, varsayılan buton rengi, köşe yuvarlaklığı, butonlar arası boşluk, üst çubuk, alt sekmeler, tık sesi.
 - **Kısayollar:** Ctrl+Z / Ctrl+Y geri al / yinele, Ctrl+C / Ctrl+V butonu kopyala / yapıştır, Ctrl+D çoğalt, Delete sil, Esc seçimi kaldır.
 
@@ -138,6 +146,8 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve iPad'de hata mesajı çık
 | `textSize`, `iconSize` | `"s"` küçük, `"l"` büyük |
 | `fill` | `true` ise resim butonun tamamını kaplar |
 | `confirm` | `true` ise butona **basılı tutmak** gerekir (kapatma gibi tehlikeli işler için) |
+| `span` | Kaç kare kaplasın: `{ "w": 2, "h": 2 }` (genişlik, yükseklik). Kapladığı kareler `null` kalmalı; dolu kareye denk gelirse sığdığı kadar küçülür |
+| `widget` | Sistem bilgisi kutucuğu: `"cpu"`, `"ram"`, `"gpu"`, `"disk"`, `"net"`, `"clock"`. `action` isteğe bağlıdır. Diskte `"drive": "D:"` hangi sürücü olduğunu seçer |
 | `toggle` | İki durumlu buton: 2. durumun `label`, `icon`, `color`, `textColor` alanları ve isteğe bağlı `action`. Boş bırakılan alan 1. durumdakini kullanır |
 | `action` | Ne yapacağı (aşağıda) |
 

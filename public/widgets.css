@@ -1,0 +1,26 @@
+/* Info tiles, shared by the iPad panel and the app's editor. Safari 12-safe (no inset / gap / aspect-ratio).
+ * Everything is in em: widgets.js sets the tile's font size from its size. */
+.wdg {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  padding: .85em .95em .9em; text-align: left; overflow: hidden; pointer-events: none;
+  font-size: 12px; line-height: 1.15;
+}
+.wdg-head { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; position: relative; }
+.wdg-head .wi { margin-right: .35em; }
+.wdg-head img { width: 1.25em; height: 1.25em; object-fit: contain; margin-right: .35em; }
+.wdg-head .wt { overflow: hidden; text-overflow: ellipsis; }
+.wdg-val {
+  margin-top: auto; position: relative;
+  font-size: 2.5em; font-weight: 700; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+.wdg-val small { font-size: .46em; font-weight: 600; opacity: .8; margin-left: .12em; letter-spacing: 0; }
+.wdg-sub { margin-top: .3em; position: relative; font-size: .95em; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wdg-bar { margin-top: .55em; height: .42em; border-radius: .3em; background: rgba(255, 255, 255, .15); overflow: hidden; position: relative; -webkit-flex: none; flex: none; }
+.wdg-bar i { display: block; height: 100%; width: 0; border-radius: inherit; -webkit-transition: width .6s ease; transition: width .6s ease; }
+.light .wdg-bar { background: rgba(0, 0, 0, .14); }
+.wdg-graph { position: absolute; left: 0; right: 0; bottom: 0; height: 58%; opacity: .55; }
+.wdg-graph svg { display: block; width: 100%; height: 100%; }
+.wdg-graph .line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.wdg-graph .area { fill: currentColor; opacity: .18; stroke: none; }
