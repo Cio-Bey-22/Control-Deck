@@ -14,7 +14,7 @@ try {
 deck.start().then((info) => {
   const lines = ['', '  Control Deck çalışıyor (uygulamasız)', ''];
   if (info.urls.length) {
-    lines.push('  iPad\'de Safari ile aç:');
+    lines.push('  Telefonda ya da tablette tarayıcıyla aç:');
     for (const u of info.urls) lines.push(`    ${u.url}    (${u.name})`);
   } else {
     lines.push(`  Sadece bu bilgisayardan: ${info.local}`);

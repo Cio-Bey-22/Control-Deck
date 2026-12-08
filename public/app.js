@@ -78,6 +78,7 @@
       hideNotice();
       $('login').hidden = true;
       render(false);
+      fullscreenHint();
       if (hasWidgets(r)) loadStats();
       if (r.error) toast(r.error, true);
       connectEvents();
@@ -182,8 +183,10 @@
     document.body.style.backgroundColor = st.background;
     $('bar').style.display = st.bar || page.hidden ? '' : 'none'; // a folder keeps its bar for ‹ Geri
     $('back').hidden = !page.hidden;
-    grid.style.gridGap = st.gap + 'px';
-    grid.style.gap = st.gap + 'px';
+    // a phone gets narrower gaps than the tablet the look was made for
+    var gap = Math.min(window.innerWidth, window.innerHeight) < 500 ? Math.round(st.gap * 0.6) : st.gap;
+    grid.style.gridGap = gap + 'px';
+    grid.style.gap = gap + 'px';
     grid.style.paddingTop = st.bar || page.hidden ? '2px' : '16px';
 
     // squares in reading order; big buttons cover several. Held upright, the iPad turns the layout on its side
@@ -549,6 +552,7 @@
   grid.addEventListener('touchend', function (e) {
     state.lastTouch = Date.now();
     unlockAudio();
+    autoFullscreen();
     var t = e.changedTouches[0];
     endPress(t.clientX, t.clientY);
     if (e.cancelable) e.preventDefault();
@@ -575,6 +579,59 @@
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
   back.addEventListener('click', function () { if (fromMouse()) goBack(); });
+
+  // ---------- full screen ----------
+  // iPhone / iPad: only "Ana Ekrana Ekle" opens the panel without Safari's bars, a page cannot do it itself.
+  // Android (and desktop browsers): the browser's full screen mode, on the first tap and with the button in the bar.
+
+  var docEl = document.documentElement;
+  var UA = navigator.userAgent;
+  var IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var ANDROID = /Android/i.test(UA);
+
+  function standalone() {
+    if (window.navigator.standalone === true) return true;
+    return !!(window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches));
+  }
+  function inFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function canFullscreen() { return !IOS && !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen); }
+
+  function enterFullscreen() {
+    if (!canFullscreen() || inFullscreen()) return;
+    try {
+      var p = docEl.requestFullscreen ? docEl.requestFullscreen({ navigationUI: 'hide' }) : docEl.webkitRequestFullscreen();
+      if (p && p.then) p.then(null, function () { /* the browser said no */ });
+    } catch (e) { /* not allowed here */ }
+  }
+
+  // on Android the first tap on a button also takes the panel to full screen (once: leaving it with "back" sticks)
+  var autoFull = ANDROID && !standalone();
+  function autoFullscreen() {
+    if (!autoFull) return;
+    autoFull = false;
+    enterFullscreen();
+  }
+
+  var fullBtn = $('full');
+  function showFullBtn() { fullBtn.hidden = !canFullscreen() || standalone() || inFullscreen(); }
+  fullBtn.addEventListener('touchend', function (e) {
+    state.lastTouch = Date.now();
+    autoFull = false;
+    enterFullscreen();
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  fullBtn.addEventListener('click', function () { if (fromMouse()) { autoFull = false; enterFullscreen(); } });
+  document.addEventListener('fullscreenchange', showFullBtn);
+  document.addEventListener('webkitfullscreenchange', showFullBtn);
+  showFullBtn();
+
+  var hinted = false;
+  function fullscreenHint() {
+    if (hinted || !IOS || standalone()) return;
+    hinted = true;
+    toast('Tam ekran için: Paylaş düğmesi → Ana Ekrana Ekle', false, 5000);
+  }
 
   // no page scrolling, rubber-banding or pinch zoom
   document.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
@@ -621,12 +678,12 @@
   // ---------- toast / notice ----------
 
   var toastTimer = null;
-  function toast(text, isError) {
+  function toast(text, isError, ms) {
     var el = $('toast');
     el.textContent = text;
     el.className = 'show' + (isError ? ' err' : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.className = isError ? 'err' : ''; }, isError ? 3500 : 2200);
+    toastTimer = setTimeout(function () { el.className = isError ? 'err' : ''; }, ms || (isError ? 3500 : 2200));
   }
 
   function showNotice(text) {
@@ -730,7 +787,7 @@
   drawClock();
   setInterval(drawClock, 10000);
 
-  // turning the iPad redraws the page (upright, a page with big buttons is laid out on its side);
+  // turning the phone or tablet redraws the page (upright, a page with big buttons is laid out on its side);
   // older iOS versions can report the new size a moment after "orientationchange", hence the short wait
   var resizeTimer = null;
   function relayout() {

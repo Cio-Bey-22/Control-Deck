@@ -1,16 +1,17 @@
 # Control Deck
 
-Eski bir iPad'i (ya da telefonu) bilgisayarın için Stream Deck benzeri bir buton paneline çevirir.
+Bir iPad'i, Android tableti ya da iPhone / Android telefonu bilgisayarın için Stream Deck benzeri bir buton paneline çevirir.
 Bilgisayarda **Control Deck uygulaması** çalışır. Butonları orada tasarlarsın: renk, resim, kaç satır ve sütun, klasörler, iki durumlu butonlar,
 birkaç kareyi kaplayan büyük butonlar ve işlemci / ekran kartı / internet hızı gibi canlı **sistem bilgisi kutucukları**.
-iPad'e bir şey kurmak gerekmez: panel Safari'de açılan bir sayfadır.
+Telefona ya da tablete bir şey kurmak gerekmez: panel tarayıcıda (Safari, Chrome) açılan bir sayfadır.
+İstediğin kadar cihaz aynı anda bağlanabilir; hepsinde aynı butonlar görünür.
 
 ```
-iPad (Safari, tam ekran)  ──Wi-Fi──▶  Bilgisayar: Control Deck uygulaması
-"2. sayfa, 4. buton"                  butonlar.json'a bakar → tuş gönderir / uygulama açar
+Telefon / tablet (tam ekran)  ──Wi-Fi──▶  Bilgisayar: Control Deck uygulaması
+"2. sayfa, 4. buton"                      butonlar.json'a bakar → tuş gönderir / uygulama açar
 ```
 
-iPad sadece "şu butona basıldı" der. Hangi butonun ne yaptığı (komutlar, dosya yolları) bilgisayarda kalır.
+Telefon ya da tablet sadece "şu butona basıldı" der. Hangi butonun ne yaptığı (komutlar, dosya yolları) bilgisayarda kalır.
 
 ## 1. Kurulum
 
@@ -30,26 +31,32 @@ Hemen bakmak için: **Ayarlar → Uygulama → Güncellemeleri denetle** ya da t
 
 Butonların, PIN'in ve resimlerin güncellemede **silinmez**; uygulama klasöründe değil, veri klasöründe dururlar (aşağıda).
 
-## 2. iPad'i bağlama
+## 2. Telefon ya da tablet bağlama
 
-Uygulamada **📱 iPad'i bağla**'ya tıkla. Adres, PIN ve bir QR kodu görünür.
+Uygulamada **📱 Cihaz bağla**'ya tıkla. Adres, PIN ve bir QR kodu görünür.
 
-1. iPad bilgisayarla **aynı ağda** olsun (aynı modem).
-2. iPad kamerasıyla QR kodu okut ya da Safari'de adresi yaz (`http://192.168.x.x:7700`).
-3. PIN'i gir. Bir kez girmen yeterli.
-4. **Paylaş → Ana Ekrana Ekle**: artık adres çubuğu olmadan, uygulama gibi açılır.
-   (Ana ekrandaki uygulama Safari'den ayrı sayılır; PIN'i orada bir kez daha istemesi normal.)
+1. Telefon ya da tablet bilgisayarla **aynı ağda** olsun (aynı modem).
+2. Kamerayla QR kodu okut ya da tarayıcıda adresi yaz (`http://192.168.x.x:7700`).
+3. PIN'i gir. Her cihazda bir kez girmen yeterli.
+4. Tam ekran için ana ekrana ekle:
+   - **iPhone / iPad (Safari):** **Paylaş → Ana Ekrana Ekle**. Ana ekrandaki **Deck** simgesinden açınca adres çubuğu olmadan, uygulama gibi açılır.
+     (Ana ekrandaki uygulama Safari'den ayrı sayılır; PIN'i orada bir kez daha istemesi normal.)
+   - **Android (Chrome):** **⋮ → Ana ekrana ekle**. Panel ilk dokunuşta tam ekrana geçer; geri hareketiyle çıkarsan üst çubuktaki **⛶** düğmesiyle dönersin.
 
-Aynı pencere ağ ayarlarını da denetler. Ağ profili **Genel** ise iPad bağlanamaz; **🛡 Ağ iznini ayarla** düğmesi profili Özel yapar ve güvenlik duvarına izin ekler (Windows yönetici onayı ister).
+Aynı pencere ağ ayarlarını da denetler. Ağ profili **Genel** ise cihazlar bağlanamaz; **🛡 Ağ iznini ayarla** düğmesi profili Özel yapar ve güvenlik duvarına izin ekler (Windows yönetici onayı ister).
 
-**Ekran hep açık kalsın:** Ayarlar → Ekran ve Parlaklık → Otomatik Kilit → **Asla**, iPad'i şarjda tut.
-**Panelden çıkılmasın:** Ayarlar → Genel → Erişilebilirlik → **Rehberli Erişim**'i aç; panel açıkken ana tuşa üç kez bas.
+| | iPhone / iPad | Android |
+|---|---|---|
+| Ekran hep açık kalsın | Ayarlar → Ekran ve Parlaklık → Otomatik Kilit → **Asla** | Ayarlar → Ekran → **Ekran zaman aşımı** en uzun (ya da Geliştirici seçenekleri → **Uyanık kal**, şarjdayken) |
+| Panelden çıkılmasın | Ayarlar → Erişilebilirlik → **Rehberli Erişim**; panel açıkken yan / ana tuşa üç kez bas | Ayarlar → Güvenlik → **Uygulama sabitleme** |
+
+Cihazı şarjda tutmak iyi olur. Telefonda üst çubuk, alt sekmeler ve butonlar arası boşluk kendiliğinden incelir.
 
 Panelde: sayfalar arasında **sola/sağa kaydır** ya da alttaki sekmelere dokun. Sol üstteki nokta yeşilse bağlantı var.
 
 ## 3. Butonları tasarlama
 
-Ortada iPad'in ekranı nasıl görünecekse öyle görünür. Yaptığın her değişiklik **kendiliğinden kaydedilir** ve iPad'de anında görünür.
+Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her değişiklik **kendiliğinden kaydedilir** ve bağlı bütün cihazlarda anında görünür.
 
 - **Eylem ekle:** sağdaki listeden bir eylemi (Uygulama aç, Kısayol tuşu, Ses aç, OBS sahnesi…) bir kareye sürükle ya da boş kareye (+) tıkla.
 - **Düzenle:** butona tıkla, sağda üç sekme açılır:
@@ -66,7 +73,7 @@ Ortada iPad'in ekranı nasıl görünecekse öyle görünür. Yaptığın her de
   Kutucuğa basınca bir şey olmaz; istersen **⚡ Basınca** sekmesinden bir eylem verebilirsin (örneğin işlemci kutucuğu Görev Yöneticisi'ni açsın).
 - **▶ Dene:** butonu çalıştırır. Tuş ve yazı eylemlerinde 3 sn bekler; o sürede hedef pencereye geç.
 - **Sayfalar:** **+ Sayfa** alttaki sekmelere yeni sayfa ekler. **+ Klasör** sekmelerde görünmeyen, bir butonla açılan alt sayfa yapar; panelde sol üstte **‹ Geri** çıkar.
-- **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. iPad dikey tutulunca satır ve sütun yer değiştirir
+- **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. Telefon ya da tablet dikey tutulunca satır ve sütun yer değiştirir
   (büyük buton ya da kutucuk olan sayfa olduğu gibi yan çevrilir, böylece kutucuklar bozulmaz).
 - **Görünüm:** arka plan, varsayılan buton rengi, köşe yuvarlaklığı, butonlar arası boşluk, üst çubuk, alt sekmeler, tık sesi.
 - **Kısayollar:** Ctrl+Z / Ctrl+Y geri al / yinele, Ctrl+C / Ctrl+V butonu kopyala / yapıştır, Ctrl+D çoğalt, Delete sil, Esc seçimi kaldır.
@@ -78,7 +85,7 @@ Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
 | Bölüm | Ne var |
 |---|---|
 | Uygulama | Sürüm, Windows ile başlat, güncellemeler |
-| iPad bağlantısı | PIN (4–8 rakam; değişince bağlı iPad'ler yeni PIN'i sorar), port (değişince uygulama yeniden başlar) |
+| Telefon ve tablet bağlantısı | PIN (4–8 rakam; değişince bağlı cihazlar yeni PIN'i sorar), port (değişince uygulama yeniden başlar) |
 | OBS Studio | WebSocket adresi ve şifresi, **Bağlantıyı dene** |
 | Yedekler ve dosyalar | Günlük yedekler (son 14 gün) ve geri yükleme, butonları dışa / içe aktarma, veri klasörünü açma |
 
@@ -105,8 +112,8 @@ Uygulamayı kaldırmak bu klasörü silmez; yeniden kurunca butonların yerinde 
 
 ### butonlar.json'u elle düzenlemek
 
-Not Defteri ya da VS Code ile açıp kaydedebilirsin; uygulama ve iPad kendiliğinden yenilenir.
-Dosyada hata varsa (eksik virgül gibi) uygulamada ve iPad'de hata mesajı çıkar, eski butonlar çalışmaya devam eder.
+Not Defteri ya da VS Code ile açıp kaydedebilirsin; uygulama ve bağlı cihazlar kendiliğinden yenilenir.
+Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çıkar, eski butonlar çalışmaya devam eder.
 
 ```json
 {
@@ -182,7 +189,7 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 
 - Sunucu sadece ev ağından (192.168.x.x, 10.x.x.x vb.) gelen bağlantıları kabul eder, internetten gelenleri reddeder.
 - PIN 5 kez yanlış girilirse o cihaz 1 dakika bekletilir.
-- iPad hiçbir zaman komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
+- Telefon ya da tablet hiçbir zaman komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
 - Düzenleyici sadece bu bilgisayardan açılır. Tarayıcında açık başka bir web sitesi Control Deck'e istek gönderemez.
 - Modeminde 7700 portunu dışarıya **açma** (port yönlendirme yapma).
 
@@ -190,11 +197,11 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 
 | Sorun | Çözüm |
 |---|---|
-| iPad "Bilgisayara ulaşılamıyor" diyor | **📱 iPad'i bağla** penceresindeki ağ denetimine bak (Genel profil ya da güvenlik duvarı). İkisi aynı modemde mi? |
+| Panel "Bilgisayara ulaşılamıyor" diyor | **📱 Cihaz bağla** penceresindeki ağ denetimine bak (Genel profil ya da güvenlik duvarı). İkisi aynı modemde mi? |
 | Tuş butonları bir programda çalışmıyor | O program **yönetici olarak** çalışıyorsa (bazı oyunlar, Görev Yöneticisi) Windows normal programların ona tuş göndermesine izin vermez. Control Deck'i de yönetici olarak çalıştır |
 | Bir oyun tuşları algılamıyor | Butona `"hold": 80` ekle (tuşları biraz daha uzun basılı tutar) |
 | Butonda kırmızı ❗ var | O butonun ayarında eksik var; butona tıkla, sağda ne olduğu yazar |
-| PIN'i unuttum | Uygulamada **📱 iPad'i bağla** ya da tepsi menüsü |
+| PIN'i unuttum | Uygulamada **📱 Cihaz bağla** ya da tepsi menüsü |
 | "Port 7700 kullanımda" | Control Deck zaten açık (eski `node server.js` penceresi gibi) ya da başka bir program o portu kullanıyor: `%APPDATA%\Control Deck\ayarlar.json`'da `port` değiştir |
 
 ## Geliştirme
@@ -231,6 +238,6 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `lib/helper.js` + `helper/deck-helper.ps1` | Tuş gönderen, program açan ve uygulama simgelerini çıkaran PowerShell yardımcısı |
 | `lib/obs.js` | OBS WebSocket bağlantısı |
 | `editor/` | Uygulamanın arayüzü (butonları tasarlama) |
-| `public/` | iPad'de açılan panel (iOS 12'deki Safari 12 ile uyumlu düz JavaScript) |
+| `public/` | Telefonda ve tablette açılan panel (iPad mini 2'deki Safari 12 ile de çalışsın diye düz JavaScript) |
 | `varsayilan-butonlar.json` | İlk kurulumda gelen örnek butonlar |
 | `scripts/` | Simge üretme ve sürüm yayımlama |

@@ -299,7 +299,7 @@
     el.style.fontSize = '';
     var room = what.clientWidth;
     if (!room) return; // not on the page yet
-    for (var i = 0; i < 3 && what.scrollWidth > room + 1; i++) {
+    for (var i = 0; i < 3 && what.scrollWidth > room; i++) {
       var now = parseFloat(el.style.fontSize) || base;
       if (now <= min) break;
       el.style.fontSize = Math.max(min, now * room / what.scrollWidth * 0.98).toFixed(3) + 'em';

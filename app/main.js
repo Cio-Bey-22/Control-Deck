@@ -94,7 +94,7 @@ if (!app.requestSingleInstanceLock()) {
       win.hide();
       if (!hiddenNoticeShown && Notification.isSupported()) {
         hiddenNoticeShown = true;
-        new Notification({ title: 'Control Deck arka planda çalışıyor', body: 'iPad\'deki butonlar çalışmaya devam eder. Kapatmak için sağ alttaki simgeye sağ tıkla → Çıkış.', icon: ICON }).show();
+        new Notification({ title: 'Control Deck arka planda çalışıyor', body: 'Telefondaki ve tabletteki butonlar çalışmaya devam eder. Kapatmak için sağ alttaki simgeye sağ tıkla → Çıkış.', icon: ICON }).show();
       }
     });
 
@@ -128,7 +128,7 @@ if (!app.requestSingleInstanceLock()) {
     const items = [
       { label: 'Control Deck\'i aç', click: showWindow },
       { type: 'separator' },
-      { label: first ? `iPad adresi: ${first.url.replace('http://', '')}` : 'Sadece bu bilgisayardan erişilebilir', enabled: !!first, click: () => first && clipboard.writeText(first.url) },
+      { label: first ? `Panel adresi: ${first.url.replace('http://', '')}` : 'Sadece bu bilgisayardan erişilebilir', enabled: !!first, click: () => first && clipboard.writeText(first.url) },
       { label: `PIN: ${i.pin}`, enabled: false },
       { label: i.clients ? `${i.clients} cihaz bağlı` : 'Bağlı cihaz yok', enabled: false },
       { type: 'separator' },

@@ -462,7 +462,7 @@ async function refreshInfo() {
   if (r.status === 200) { S.info = r.info; renderDevices(); }
 }
 
-// live news from the server: outside edits, iPads coming and going, presses, the log
+// live news from the server: outside edits, phones and tablets coming and going, presses, the log
 function listen() {
   const es = new EventSource('/api/events?from=editor');
   es.addEventListener('config', (ev) => {
@@ -533,7 +533,7 @@ function renderSaveState() {
   } else {
     el.textContent = '✓ Kaydedildi';
     el.className = 'save-state';
-    el.title = 'Her değişiklik kendiliğinden kaydedilir ve iPad\'e anında gider';
+    el.title = 'Her değişiklik kendiliğinden kaydedilir ve bağlı cihazlara anında gider';
   }
 }
 
@@ -1446,7 +1446,7 @@ const WIDGET_HINT = {
   gpu: 'Ekran kartının kullanımı, sıcaklığı ve belleği. NVIDIA ekran kartlarında çalışır.',
   disk: 'Diskin ne kadar dolu olduğu ve kalan boş alan.',
   net: 'Bu bilgisayarın o anki indirme (↓) ve yükleme (↑) hızı.',
-  clock: 'iPad\'in kendi saati ve tarihi.',
+  clock: 'Telefonun ya da tabletin kendi saati ve tarihi.',
 };
 
 /** How many squares a button covers: it takes the empty squares to its right and below. */
@@ -1829,7 +1829,7 @@ function pageFields(body, a) {
   body.append(
     field('Hangi sayfaya?', select(options, String(value), (v) => edit(() => { a.page = v; }, { after: renderGrid }))),
     target >= 0 ? h('button', { class: 'ghost', text: `${S.data.pages[target].hidden ? '📂 Klasörü' : '📄 Sayfayı'} aç ve düzenle →`, onclick: () => selectPage(target) }) : null,
-    hint('Bu buton sadece iPad\'deki panelde sayfa değiştirir; bilgisayarda bir şey yapmaz.'));
+    hint('Bu buton sadece telefondaki ya da tabletteki panelde sayfa değiştirir; bilgisayarda bir şey yapmaz.'));
 }
 
 function obsMode(a) {
@@ -1985,11 +1985,11 @@ async function pickApp(onPick) {
 
 async function openConnect() {
   await refreshInfo();
-  const { body } = openModal('📱 iPad\'i bağla', { wide: true });
+  const { body } = openModal('📱 Telefon ya da tablet bağla', { wide: true });
   const info = S.info;
   const urls = info.urls || [];
   if (!urls.length) {
-    body.append(h('p', { text: 'Bu bilgisayar şu an bir ağa bağlı görünmüyor (ya da Control Deck sadece bu bilgisayara açık). Wi-Fi ya da kablolu ağa bağlanınca burada iPad\'in açacağı adres çıkar.' }));
+    body.append(h('p', { text: 'Bu bilgisayar şu an bir ağa bağlı görünmüyor (ya da Control Deck sadece bu bilgisayara açık). Wi-Fi ya da kablolu ağa bağlanınca burada telefonun ya da tabletin açacağı adres çıkar.' }));
     return;
   }
   let chosen = 0;
@@ -2006,15 +2006,17 @@ async function openConnect() {
   S.els.connectDevices = devices;
   const net = h('div', { class: 'net', text: 'Ağ ayarları kontrol ediliyor…' });
   body.append(h('div', { class: 'connect' },
-    h('div', null, qrBox, h('p', { class: 'hint', style: 'text-align:center', text: 'iPad\'in kamerasıyla okut' })),
+    h('div', null, qrBox, h('p', { class: 'hint', style: 'text-align:center', text: 'Telefonun ya da tabletin kamerasıyla okut' })),
     h('div', null,
       tabsBox,
-      h('label', { class: 'flabel', text: 'Safari\'de bu adresi aç' }), urlBox,
+      h('label', { class: 'flabel', text: 'Tarayıcıda bu adresi aç' }), urlBox,
       h('div', { style: 'margin-top:14px' }, h('label', { class: 'flabel', text: 'PIN' }), h('div', { class: 'big-pin', text: info.pin })),
       h('ol', { class: 'steps-list', style: 'margin-top:14px' },
-        h('li', { text: 'iPad bu bilgisayarla aynı Wi-Fi ağında olsun.' }),
-        h('li', { text: 'Kamerayla QR kodu okut ya da Safari\'de adresi yaz, sonra PIN\'i gir.' }),
-        h('li', { text: 'Paylaş düğmesi → "Ana Ekrana Ekle": uygulama gibi tam ekran açılır.' })),
+        h('li', { text: 'Telefon ya da tablet bu bilgisayarla aynı Wi-Fi ağında olsun (aynı modem).' }),
+        h('li', { text: 'Kamerayla QR kodu okut ya da tarayıcıda adresi yaz, sonra PIN\'i gir.' }),
+        h('li', null, h('b', { text: 'iPhone / iPad: ' }), 'Safari\'de Paylaş düğmesi → "Ana Ekrana Ekle". Ana ekrandaki simgeden açınca tam ekran olur.'),
+        h('li', null, h('b', { text: 'Android: ' }), 'Chrome\'da ⋮ menüsü → "Ana ekrana ekle". Panel ilk dokunuşta tam ekrana geçer; çıkarsan üstteki ⛶ düğmesiyle geri dönersin.')),
+      h('p', { class: 'hint', text: 'İstediğin kadar telefon ve tablet aynı anda bağlanabilir; hepsinde aynı butonlar görünür.' }),
       devices, net)));
   renderDevices();
   checkNetwork(net);
@@ -2026,11 +2028,11 @@ async function checkNetwork(box) {
   if (!r.ok) { box.textContent = 'Ağ ayarları okunamadı: ' + (r.error || ''); return; }
   const pub = (r.profiles || []).filter((p) => p.category === 'Public');
   const parts = [];
-  if (pub.length) parts.push(h('div', { class: 'err', text: `⚠ "${pub.map((p) => p.alias).join(', ')}" ağı Genel (Public) olarak ayarlı. Windows bu ağda iPad'in bağlanmasını engeller.` }));
+  if (pub.length) parts.push(h('div', { class: 'err', text: `⚠ "${pub.map((p) => p.alias).join(', ')}" ağı Genel (Public) olarak ayarlı. Windows bu ağda telefonun ve tabletin bağlanmasını engeller.` }));
   else parts.push(h('div', { class: 'good', text: '✓ Ağ profili Özel (Private)' }));
   parts.push(r.rule
     ? h('div', { class: 'good', text: '✓ Güvenlik duvarında Control Deck izni var' })
-    : h('div', { class: 'hint', text: 'Güvenlik duvarı: Windows ilk açılışta "erişime izin ver" diye sorduysa ve izin verdiysen sorun yok. iPad bağlanamıyorsa aşağıdaki düğmeye bas.' }));
+    : h('div', { class: 'hint', text: 'Güvenlik duvarı: Windows ilk açılışta "erişime izin ver" diye sorduysa ve izin verdiysen sorun yok. Cihaz bağlanamıyorsa aşağıdaki düğmeye bas.' }));
   if (pub.length || !r.rule) {
     const label = '🛡 Ağ iznini ayarla (Windows izin ister)';
     const fix = h('button', {
@@ -2068,7 +2070,7 @@ async function openSettings() {
       if (window.deckApp && confirm('Port değişti. Control Deck şimdi yeniden başlasın mı?')) { window.deckApp.relaunch(); return res; }
       toast('Yeni port, Control Deck yeniden başlayınca geçerli olur');
     } else if (!quiet) {
-      toast(res.notes.includes('pin') ? `PIN değişti: ${res.settings.pin} ✓ (iPad'ler yeni PIN'i girecek)` : 'Kaydedildi ✓');
+      toast(res.notes.includes('pin') ? `PIN değişti: ${res.settings.pin} ✓ (bağlı cihazlar yeni PIN'i girecek)` : 'Kaydedildi ✓');
     }
     return res;
   };
@@ -2106,16 +2108,16 @@ async function openSettings() {
     appSec = section('Uygulama', hint('Bu sayfa tarayıcıda açık. Control Deck masaüstü uygulamasıyla açınca başlangıç ve güncelleme ayarları da burada görünür.'));
   }
 
-  // iPad connection
+  // phone / tablet connection
   const pinInput = h('input', { class: 'mono', value: r.pin, maxLength: 8, inputMode: 'numeric', style: 'width:130px;font-size:18px;letter-spacing:3px' });
   const portInput = h('input', { class: 'mono num', type: 'number', value: r.port, min: 1024, max: 65535, style: 'width:110px' });
-  const pinSec = section('iPad bağlantısı',
+  const pinSec = section('Telefon ve tablet bağlantısı',
     field('PIN', row(pinInput,
       h('button', { text: 'Kaydet', onclick: async () => { const res = await saveSettings({ pin: pinInput.value }); if (res) pinInput.value = res.settings.pin; } }),
       h('button', { class: 'ghost', text: '🎲 Rastgele', onclick: async () => { const res = await saveSettings({ randomPin: true }); if (res) pinInput.value = res.settings.pin; } })),
-    hint('4–8 rakam. Değiştirince bağlı iPad\'ler yeni PIN\'i girmek zorunda kalır.')),
+    hint('4–8 rakam. Değiştirince bağlı telefon ve tabletler yeni PIN\'i girmek zorunda kalır.')),
     field('Port', row(portInput, h('button', { text: 'Kaydet', onclick: () => saveSettings({ port: Number(portInput.value) }) })),
-      hint(`Şu an ${r.portInUse}. Değişince Control Deck yeniden başlar ve iPad'deki adres de değişir.`)));
+      hint(`Şu an ${r.portInUse}. Değişince Control Deck yeniden başlar ve cihazlarda açtığın adres de değişir.`)));
 
   // OBS
   const obsUrl = h('input', { class: 'mono', value: r.obs.url, style: 'width:100%' });

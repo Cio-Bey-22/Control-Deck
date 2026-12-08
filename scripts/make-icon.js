@@ -1,6 +1,7 @@
 'use strict';
 // Draws the app icons from SVG: `npm run icon`
-//   build/icon.png (512, app + installer), build/tray.png + tray@2x.png (tray), public/icon-180.png (iPad home screen)
+//   build/icon.png (512, app + installer), build/tray.png + tray@2x.png (tray), public/icon-180.png (iPhone/iPad home
+//   screen), public/icon-192.png + icon-512.png + icon-maskable.png (Android home screen, see public/manifest.webmanifest)
 const path = require('path');
 const fs = require('fs');
 const { app, BrowserWindow } = require('electron');
@@ -8,9 +9,9 @@ const { app, BrowserWindow } = require('electron');
 const ROOT = path.join(__dirname, '..');
 const COLORS = ['#5865F2', '#2fa36b', '#e5484d', '#f5a524', '#1a73e8', '#8e4ec6', '#14a38b', '#e0457b', '#3a4150'];
 
-/** 3x3 coloured keys on a dark plate. full: square plate for iOS, which rounds the corners itself. */
-function deckSvg(size, { full = false, keys = 3 } = {}) {
-  const pad = full ? 0.17 : 0.2;
+/** 3x3 coloured keys on a dark plate. full: square plate for iOS and Android, which round the corners themselves
+ * (Android may cut it to a circle, so its "maskable" icon keeps the keys further in). */
+function deckSvg(size, { full = false, keys = 3, pad = full ? 0.17 : 0.2 } = {}) {
   const plate = full
     ? `<rect width="100" height="100" fill="#151821"/>`
     : `<rect x="3" y="3" width="94" height="94" rx="22" fill="#151821"/><rect x="3" y="3" width="94" height="94" rx="22" fill="none" stroke="#2a2f3a" stroke-width="1.2"/>`;
@@ -53,5 +54,8 @@ app.whenReady().then(async () => {
   await render(deckSvg(16, { keys: 2 }), 16, path.join(ROOT, 'build', 'tray.png'));
   await render(deckSvg(32, { keys: 2 }), 32, path.join(ROOT, 'build', 'tray@2x.png'));
   await render(deckSvg(180, { full: true }), 180, path.join(ROOT, 'public', 'icon-180.png'));
+  await render(deckSvg(192), 192, path.join(ROOT, 'public', 'icon-192.png'));
+  await render(deckSvg(512), 512, path.join(ROOT, 'public', 'icon-512.png'));
+  await render(deckSvg(512, { full: true, pad: 0.26 }), 512, path.join(ROOT, 'public', 'icon-maskable.png'));
   app.quit();
 });
