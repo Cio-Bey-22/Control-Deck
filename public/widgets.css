@@ -24,3 +24,28 @@
 .wdg-graph svg { display: block; width: 100%; height: 100%; }
 .wdg-graph .line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .wdg-graph .area { fill: currentColor; opacity: .18; stroke: none; }
+
+/* what's playing: the cover fills the tile, the text sits on a dark shade at the bottom */
+.wdg-cover { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-size: cover; background-position: center; }
+.wdg-shade { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none;
+  background: -webkit-linear-gradient(top, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, .25) 55%, rgba(0, 0, 0, .8) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, .25) 55%, rgba(0, 0, 0, .8) 100%); }
+.wdg-media.has-cover { color: #fff; }
+.wdg-media.has-cover .wdg-shade { display: block; }
+.wdg-media.has-cover .wdg-head, .wdg-media.has-cover .wdg-mtitle, .wdg-media.has-cover .wdg-sub { text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.wdg-mtitle { margin-top: auto; position: relative; font-size: 1.35em; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wdg-media .wdg-bar { height: .3em; }
+.wdg-media .wdg-bar i { background: currentColor; -webkit-transition: width 1s linear; transition: width 1s linear; }
+.wdg-media.has-cover .wdg-bar { background: rgba(255, 255, 255, .25); }
+.wdg-media.paused .wdg-cover { opacity: .55; }
+
+/* Discord voice channel: who is in it, a green ring around whoever talks */
+.wdg-members { margin-top: .45em; position: relative; -webkit-flex: 1; flex: 1; min-height: 0; overflow: hidden; }
+.wdg-mem { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: .3em; white-space: nowrap; }
+.wdg-mem img { width: 1.6em; height: 1.6em; border-radius: 50%; margin-right: .45em; -webkit-flex: none; flex: none; background: rgba(255, 255, 255, .15);
+  box-shadow: 0 0 0 .14em transparent; -webkit-transition: box-shadow .12s; transition: box-shadow .12s; }
+.wdg-mem.talk img { box-shadow: 0 0 0 .14em #3dd68c; }
+.wdg-mem span { overflow: hidden; text-overflow: ellipsis; -webkit-flex: 1; flex: 1; min-width: 0; }
+.wdg-mem i { font-style: normal; margin-left: .3em; font-size: .85em; }
+.wdg-note { opacity: .7; white-space: normal; }
+.wdg-voice .wdg-sub { margin-top: .2em; }

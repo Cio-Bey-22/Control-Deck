@@ -10,9 +10,15 @@
     gpu: { icon: '🎮', name: 'Ekran kartı' },
     disk: { icon: '💾', name: 'Disk' },
     net: { icon: '🌐', name: 'İnternet' },
-    clock: { icon: '🕒', name: 'Saat' }
+    clock: { icon: '🕒', name: 'Saat' },
+    media: { icon: '🎵', name: 'Şu an çalan' },
+    voice: { icon: '🔈', name: 'Ses kanalı' }
   };
-  var ORDER = ['cpu', 'ram', 'gpu', 'disk', 'net', 'clock'];
+  var ORDER = ['cpu', 'ram', 'gpu', 'disk', 'net', 'clock', 'media', 'voice'];
+  var VOICE_TEXT = {
+    off: 'Bekleniyor…', setup: 'Discord bağlı değil (Ayarlar → Discord)', closed: 'Discord kapalı',
+    none: 'Bir ses kanalında değilsin'
+  };
   var HISTORY = 60;
   var DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   var MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -21,6 +27,8 @@
 
   var latest = null;
   var hist = { cpu: [], ram: [], gpu: [], down: [] };
+  var live = { media: null, voice: null }; // what's playing, my Discord voice channel
+  var coverBase = '/api/cover?';
 
   // ---------- layout: which squares each button covers ----------
 
@@ -155,8 +163,125 @@
     return b.widget === 'disk' ? 'Disk ' + (b.drive || 'C:') : t.name;
   }
 
+  // ---------- what's playing and the voice channel ----------
+
+  /** New news from the PC: kind 'media' or 'voice'. */
+  function setLive(kind, data) {
+    if (data && typeof data === 'object') data.recv = new Date().getTime(); // this device's clock, for the song position
+    live[kind] = data || null;
+  }
+
+  /** Where cover pictures come from (the panel adds its PIN token). */
+  function setCoverBase(base) { coverBase = base; }
+
+  function mmss(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    return Math.floor(sec / 60) + ':' + two(sec % 60);
+  }
+
+  function head(w, b) {
+    var hd = div('wdg-head', w);
+    var icon = b.icon || (TYPES[b.widget] || {}).icon || '';
+    if (IMAGE.test(icon)) {
+      var img = document.createElement('img');
+      img.src = '/icons/' + icon.split('/').map(encodeURIComponent).join('/');
+      img.alt = '';
+      hd.appendChild(img);
+    } else if (icon) {
+      var ic = document.createElement('span');
+      ic.className = 'wi';
+      ic.textContent = icon;
+      hd.appendChild(ic);
+    }
+    var t = document.createElement('span');
+    t.className = 'wt';
+    t.textContent = titleOf(b);
+    hd.appendChild(t);
+    w.headEl = hd;
+    w.titleEl = t;
+  }
+
+  function createLive(b) {
+    var w = div('wdg wdg-' + b.widget);
+    w.deckButton = b;
+    if (b.widget === 'media') {
+      w.cover = div('wdg-cover', w);
+      div('wdg-shade', w);
+      head(w, b);
+      w.mtitle = div('wdg-mtitle', w);
+      w.sub = div('wdg-sub', w);
+      var bar = div('wdg-bar', w);
+      w.bar = document.createElement('i');
+      bar.appendChild(w.bar);
+    } else {
+      head(w, b);
+      w.list = div('wdg-members', w);
+      w.sub = div('wdg-sub', w);
+    }
+    draw(w);
+    return w;
+  }
+
+  function drawMedia(w, b) {
+    var m = live.media;
+    if (!m || m.none) {
+      w.titleEl.textContent = b.label || 'Şu an çalan';
+      w.mtitle.textContent = m ? 'Bir şey çalmıyor' : '…';
+      w.sub.textContent = '';
+      w.bar.style.width = '0';
+      if (w.coverId) { w.cover.style.backgroundImage = ''; w.coverId = 0; }
+      w.className = 'wdg wdg-media';
+      return;
+    }
+    w.className = 'wdg wdg-media' + (m.cover ? ' has-cover' : '') + (m.playing ? '' : ' paused');
+    w.titleEl.textContent = (m.playing ? '' : '⏸ ') + (b.label || m.app || 'Şu an çalan');
+    w.mtitle.textContent = m.title || m.artist;
+    var pos = m.pos + (m.playing ? (new Date().getTime() - m.recv) / 1000 : 0);
+    if (m.dur > 0) pos = Math.min(pos, m.dur);
+    var big = (w.offsetWidth || 0) > (w.offsetHeight || 0) * 1.6; // a wide tile has room for the time
+    w.sub.textContent = (m.title ? m.artist : '') + (big && m.dur > 0 ? (m.title && m.artist ? '  ·  ' : '') + mmss(pos) + ' / ' + mmss(m.dur) : '');
+    w.bar.style.width = (m.dur > 0 ? Math.max(0, Math.min(100, 100 * pos / m.dur)) : 0) + '%';
+    if (w.coverId !== m.cover) {
+      w.coverId = m.cover;
+      w.cover.style.backgroundImage = m.cover ? 'url("' + coverBase + 'k=' + m.cover + '")' : '';
+    }
+  }
+
+  function drawVoice(w, b) {
+    var v = live.voice;
+    var state = v ? v.state : 'off';
+    w.list.innerHTML = '';
+    if (state !== 'in') {
+      w.titleEl.textContent = b.label || 'Ses kanalı';
+      w.sub.textContent = '';
+      var note = div('wdg-note', w.list);
+      note.textContent = VOICE_TEXT[state] || '';
+      return;
+    }
+    w.titleEl.textContent = b.label || v.channel || 'Ses kanalı';
+    var list = v.members || [];
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i];
+      var row = div('wdg-mem' + (u.speaking ? ' talk' : ''), w.list);
+      var img = document.createElement('img');
+      img.src = u.avatar;
+      img.alt = '';
+      row.appendChild(img);
+      var name = document.createElement('span');
+      name.textContent = u.name;
+      row.appendChild(name);
+      if (u.deaf || u.muted) {
+        var st = document.createElement('i');
+        st.textContent = u.deaf ? '🔕' : '🔇';
+        row.appendChild(st);
+      }
+    }
+    w.sub.textContent = (v.guild ? v.guild + ' · ' : '') + list.length + ' kişi';
+  }
+
   /** The inside of an info tile; draw() fills in the numbers. */
   function create(b) {
+    if (b.widget === 'media' || b.widget === 'voice') return createLive(b);
     var w = div('wdg');
     w.deckButton = b;
     var s = spanOf(b);
@@ -242,6 +367,8 @@
     var b = w.deckButton;
     var s = latest;
     var type = b.widget;
+    if (type === 'media') { drawMedia(w, b); return; }
+    if (type === 'voice') { drawVoice(w, b); return; }
     if (type === 'clock') {
       var d = new Date();
       var day = DAYS[d.getDay()], date = d.getDate() + ' ' + MONTHS[d.getMonth()];
@@ -308,6 +435,7 @@
   }
 
   function squeezeTile(w) {
+    if (w.list || w.mtitle) return; // long names get "…" instead
     if (w.titleEl) squeeze(w.titleEl, w.headEl, 1, 0.7);
     if (w.val) squeeze(w.val, w.val, 2.5, 1.2);
     if (w.sub) squeeze(w.sub, w.sub, 0.95, 0.7);
@@ -327,6 +455,7 @@
       var box = w.parentNode;
       if (!box || !box.offsetWidth) continue;
       var size = Math.min(box.offsetHeight / 7.4, box.offsetWidth / 8.2);
+      if (w.list || w.mtitle) size *= 0.75; // song names and people: smaller text, more of it fits
       w.style.fontSize = Math.max(7, Math.min(46, size)).toFixed(1) + 'px';
       squeezeTile(w);
     }
@@ -337,11 +466,23 @@
     var list = document.querySelectorAll('.wdg');
     for (var i = 0; i < list.length; i++) if (list[i].deckButton && list[i].deckButton.widget === 'clock') draw(list[i]);
   }, 5000);
+  // the song's position moves on between the PC's messages
+  setInterval(function () {
+    if (!live.media || !live.media.playing) return;
+    var list = document.querySelectorAll('.wdg-media');
+    for (var i = 0; i < list.length; i++) if (list[i].deckButton) draw(list[i]);
+  }, 1000);
+
+  /** Redraws only the tiles of one kind ('media' or 'voice'). */
+  function refreshKind(root, kind) {
+    var list = (root || document).querySelectorAll('.wdg-' + kind);
+    for (var i = 0; i < list.length; i++) if (list[i].deckButton) draw(list[i]);
+  }
 
   window.DeckWidgets = {
     TYPES: TYPES, ORDER: ORDER,
     spanOf: spanOf, layout: layout, hasBig: hasBig, transpose: transpose, place: place,
     create: create, draw: draw, refresh: refresh, fitAll: fitAll, add: add, load: load,
-    titleOf: titleOf
+    titleOf: titleOf, setLive: setLive, setCoverBase: setCoverBase, refreshKind: refreshKind
   };
 })();

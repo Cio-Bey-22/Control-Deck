@@ -63,6 +63,7 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
   - **⚡ Eylem:** ne yapacağı. **📦 Uygulama seç** Başlat menüsündeki bütün uygulamaları listeler (Store uygulamaları dahil); simgesi de otomatik gelir. **⏺ Kaydet** ile tuş kombinasyonunu klavyede yaparak gir.
   - **🎨 Görünüş:** yazı, yazının yeri (altta/üstte) ve boyutu, yazı rengi, emoji ya da resim, simge boyutu, arka plan rengi. **Resim butonun tamamını kaplasın** seçeneği resmi tam ekran yapar, yazı üstünde durur.
   - **⇄ İki durum:** butona her basışta görünüşü değişir (örneğin yeşil "Mikrofon açık" ↔ kırmızı "Mikrofon kapalı"). İstersen 2. durumda başka bir eylem çalışır.
+    Mikrofon, Discord sustur / sağırlaştır ve ses çıkışı butonları **gerçek durumu** gösterir: mikrofonu klavyeden ya da Discord'un içinden sustursan da buton değişir.
 - **Resim:** bir resim dosyasını bir butonun üstüne sürükle, kopyaladığın resmi Ctrl+V ile yapıştır ya da **Resim yükle**. png, jpg, gif, svg, webp olur; büyük resimler küçültülür.
 - **Sürükle-bırak:** butonların yerini değiştir, ya da soldaki bir sayfanın üstüne bırakıp o sayfaya taşı.
 - **Birkaç kare birden:** boş karelerin üstünde fareyi basılı tutup sürükle; 2, 4 ya da daha fazla kare birlikte seçilir.
@@ -76,6 +77,13 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
   - **Soundpad:** listeden bir ses seç (▶ ile önce dinle), kim duysun: herkes, sadece sen ya da sadece karşı taraf. Durdur, duraklat ve rastgele ses de var. Soundpad açık olmalı.
   - **Steam:** bu bilgisayarda "Beni hatırla" ile girilmiş hesaplar arasında geçiş. Basınca Steam kapanır ve seçtiğin hesapla açılır; şifre okunmaz ve saklanmaz.
     Kütüphane, arkadaşlar, mağaza ve Big Picture butonları da var.
+- **Ses aygıtları ve program sesi:**
+  - **Kulaklık ↔ hoparlör:** her basışta iki ses çıkışı arasında geçer; müzik, oyun ve Discord birlikte geçer. **Ses çıkışına geç** tek bir aygıta geçer.
+  - **Mikrofonu sustur / aç:** Windows'un mikrofonunu susturur, bütün programlarda geçerli.
+  - **Program sesini aç / kıs / sessize al:** sadece bir programın sesini değiştirir (Spotify, Discord, oyun…). Listede o an ses çıkaran programlar görünür.
+- **Canlı kutucuklar:**
+  - **Şu an çalan** (Medya ve ses bölümünde): Spotify, YouTube ya da başka bir oynatıcıda çalan şarkının adı, sanatçısı ve kapağı. Basınca oynatır / duraklatır.
+  - **Ses kanalındakiler** (Discord bölümünde): girdiğin ses kanalındakiler. Konuşanın resmi yeşil yanar, susturulanlar 🔇 ile görünür. Discord kurulumu ister.
 - **▶ Dene:** butonu çalıştırır. Tuş ve yazı eylemlerinde 3 sn bekler; o sürede hedef pencereye geç.
 - **Sayfalar:** **+ Sayfa** alttaki sekmelere yeni sayfa ekler. **+ Klasör** sekmelerde görünmeyen, bir butonla açılan alt sayfa yapar; panelde sol üstte **‹ Geri** çıkar.
 - **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. Telefon ya da tablet dikey tutulunca satır ve sütun yer değiştirir
@@ -173,7 +181,7 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `fill` | `true` ise resim butonun tamamını kaplar |
 | `confirm` | `true` ise butona **basılı tutmak** gerekir (kapatma gibi tehlikeli işler için) |
 | `span` | Kaç kare kaplasın: `{ "w": 2, "h": 2 }` (genişlik, yükseklik). Kapladığı kareler `null` kalmalı; dolu kareye denk gelirse sığdığı kadar küçülür |
-| `widget` | Sistem bilgisi kutucuğu: `"cpu"`, `"ram"`, `"gpu"`, `"disk"`, `"net"`, `"clock"`. `action` isteğe bağlıdır. Diskte `"drive": "D:"` hangi sürücü olduğunu seçer |
+| `widget` | Kutucuk: `"cpu"`, `"ram"`, `"gpu"`, `"disk"`, `"net"`, `"clock"`, `"media"` (şu an çalan), `"voice"` (Discord ses kanalındakiler). `action` isteğe bağlıdır. Diskte `"drive": "D:"` hangi sürücü olduğunu seçer |
 | `toggle` | İki durumlu buton: 2. durumun `label`, `icon`, `color`, `textColor` alanları ve isteğe bağlı `action`. Boş bırakılan alan 1. durumdakini kullanır |
 | `action` | Ne yapacağı (aşağıda) |
 
@@ -193,6 +201,7 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `discord` | `{ "type": "discord", "do": "join", "channel": "123456789012345678" }` | `do`: `join` (ses kanalına gir, `channel` = kanal kimliği), `leave`, `mute`, `deaf`. `mute` ve `deaf` için `"state"`: `toggle` (varsayılan), `on`, `off` |
 | `soundpad` | `{ "type": "soundpad", "title": "Alkış", "to": "mic" }` | `do`: `play` (varsayılan), `stop`, `pause`, `random`. Ses `title` (Soundpad'deki adı), `file` ya da `index` ile bulunur. `to`: `both` (varsayılan), `speakers`, `mic` |
 | `steam` | `{ "type": "steam", "account": "giris_adi" }` | Steam'i kapatıp bu hesapla (Steam giriş adı) yeniden açar |
+| `audio` | `{ "type": "audio", "do": "app", "app": "spotify", "step": -10 }` | `do`: `mic` (`"state"`: `toggle`, `on` = sustur, `off`), `output` / `input` (`"device"`: aygıtın adı ya da bir kısmı; `"device2"` de verilirse her basışta ikisi arasında geçer), `app` (`"app"`: programın dosya adı; `"step"`: -100…100 ya da `"mute"`: `toggle`, `on`, `off`) |
 
 #### Tuş adları (`keys` için)
 
@@ -225,6 +234,10 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 | Discord butonu "Discord bağlı değil" diyor | **Ayarlar → Discord**'daki kurulumu yap. "Client ID geçersiz": ID'yi yanlış kopyalamışsın. "Redirects": 3. adımdaki `http://localhost`'u ekle |
 | Soundpad butonu "Soundpad açık değil" diyor | Soundpad'i aç. Ses adını Soundpad'de değiştirdiysen butondaki sesi yeniden seç |
 | Steam hesabı şifre soruyor | O hesapla Steam'e bir kez "Beni hatırla" işaretli giriş yap; sonraki geçişler şifresiz olur |
+| Program sesi butonu "Bu program şu an açık değil" diyor | Program açık olmalı ve en az bir kez ses çıkarmış olmalı. Ad, Görev Yöneticisi'ndeki dosya adıdır (`Spotify`, `Discord`, `chrome`) |
+| Program sessize alınınca Windows'un ses karıştırıcısında sessiz simgesi çıkmıyor | Bazı Windows sürümleri programların sessiz düğmesini dışarıya açmıyor. O zaman Control Deck programın sesini 0'a indirir, geri açınca eski seviyesine döndürür |
+| "Ses aygıtı bulunamadı" | Aygıt takılı değil ya da Windows'ta adı değişmiş. Butona tıkla, **🔈 Listeden seç** ile yeniden seç |
+| "Şu an çalan" kutucuğu boş | Oynatıcı Windows'un medya denetimini desteklemeli (Spotify, tarayıcılar, Medya Oynatıcı destekler). Klavyedeki ses tuşuna basınca çıkan Windows kutusunda görünüyorsa kutucukta da görünür |
 | Butonda kırmızı ❗ var | O butonun ayarında eksik var; butona tıkla, sağda ne olduğu yazar |
 | PIN'i unuttum | Uygulamada **📱 Cihaz bağla** ya da tepsi menüsü |
 | "Port 7700 kullanımda" | Control Deck zaten açık (eski `node server.js` penceresi gibi) ya da başka bir program o portu kullanıyor: `%APPDATA%\Control Deck\ayarlar.json`'da `port` değiştir |
@@ -260,9 +273,10 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `app/` | Masaüstü uygulaması (Electron): pencere, tepsi, otomatik başlatma, güncellemeler |
 | `lib/deck.js` | Sunucu: PIN, butonlar, canlı güncelleme, düzenleyici API'si |
 | `lib/actions.js` | Eylem türleri, tuş adları, butonların denetimi |
-| `lib/helper.js` + `helper/deck-helper.ps1` | Tuş gönderen, program açan ve uygulama simgelerini çıkaran PowerShell yardımcısı |
+| `lib/helper.js` + `helper/deck-helper.ps1` | Tuş gönderen, program açan, uygulama simgelerini çıkaran, ses aygıtlarını ve şu an çalanı okuyan PowerShell yardımcısı |
+| `lib/live.js` | Canlı kutucuklar ve butonlar için: şu an çalan şarkı ve kapağı, mikrofon ve ses aygıtı durumu |
 | `lib/obs.js` | OBS WebSocket bağlantısı |
-| `lib/discord.js` | Discord'un yerel RPC bağlantısı (ses kanalı, mikrofon) ve OAuth izni |
+| `lib/discord.js` | Discord'un yerel RPC bağlantısı (ses kanalı, mikrofon, kanaldakiler) ve OAuth izni |
 | `lib/soundpad.js` | Soundpad'in uzaktan kontrolü (named pipe) |
 | `lib/steam.js` | Steam hesap geçişi (`loginusers.vdf` ve kayıt defteri) |
 | `editor/` | Uygulamanın arayüzü (butonları tasarlama) |

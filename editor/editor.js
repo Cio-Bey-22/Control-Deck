@@ -17,10 +17,11 @@ const ACTION_TYPES = [
   ['soundpad', '🔊 Soundpad'],
   ['steam', '🎮 Steam hesabına geç'],
   ['discord', '💬 Discord'],
+  ['audio', '🎚️ Ses aygıtı, mikrofon, program sesi'],
 ];
 const STEP_TYPES = ACTION_TYPES.filter(([t]) => t !== 'macro' && t !== 'page').concat([['wait', '⏱️ Bekle']]);
 const TOGGLE_TYPES = ACTION_TYPES.filter(([t]) => t !== 'page');
-const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬' };
+const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️' };
 const DEFAULT_ACTION = {
   open: () => ({ type: 'open', target: '' }),
   keys: () => ({ type: 'keys', keys: '' }),
@@ -34,7 +35,16 @@ const DEFAULT_ACTION = {
   soundpad: () => ({ type: 'soundpad', do: 'play', title: '' }),
   steam: () => ({ type: 'steam', account: '' }),
   discord: () => ({ type: 'discord', do: 'join', channel: '' }),
+  audio: () => ({ type: 'audio', do: 'mic', state: 'toggle' }),
 };
+const AUDIO_DO = [
+  ['mic', 'Mikrofonu sustur (bütün programlarda)'],
+  ['output', 'Ses çıkışını değiştir (hoparlör / kulaklık)'],
+  ['input', 'Kullanılan mikrofonu değiştir'],
+  ['app', 'Bir programın sesi (Spotify, Discord, oyun…)'],
+];
+const MIC_STATE = [['toggle', 'Her basışta değiştir (sustur / aç)'], ['on', 'Sustur'], ['off', 'Susturmayı kaldır']];
+const APP_DO = [['up', 'Sesini aç'], ['down', 'Sesini kıs'], ['mute', 'Sessize al / aç']];
 const SOUNDPAD_DO = [['play', 'Bir ses çal'], ['stop', 'Çalan sesi durdur'], ['pause', 'Duraklat / devam ettir'], ['random', 'Rastgele bir ses çal']];
 const SOUNDPAD_TO = [['both', 'Hoparlör ve mikrofon (herkes duysun)'], ['speakers', 'Sadece hoparlör (sadece ben duyayım)'], ['mic', 'Sadece mikrofon (sadece karşı taraf duysun)']];
 const DISCORD_DO = [['join', 'Ses kanalına gir'], ['leave', 'Ses kanalından çık'], ['mute', 'Mikrofonu sustur'], ['deaf', 'Sağırlaştır (kimseyi duyma)']];
@@ -110,6 +120,22 @@ const LIBRARY = [
     { icon: '🔊', name: 'Sesi aç', desc: '%10', make: mediaBtn('Ses +10', '🔊', 'volup', 5) },
     { icon: '🔉', name: 'Sesi kıs', desc: '%10', make: mediaBtn('Ses −10', '🔉', 'voldown', 5) },
     { icon: '🔇', name: 'Sessize al', make: mediaBtn('Sessiz', '🔇', 'mute') },
+    { icon: '🎵', name: 'Şu an çalan', desc: 'Şarkı, kapak; basınca oynat / duraklat', widget: 'media', make: () => ({ widget: 'media', action: { type: 'media', key: 'playpause' } }) },
+  ]],
+  ['Ses aygıtları ve program sesi', [
+    {
+      icon: '🎧', name: 'Kulaklık ↔ hoparlör', desc: 'Her basışta öbürüne geçer, hangisi açıksa o görünür',
+      make: () => btn('Kulaklık', '🎧', { type: 'audio', do: 'output', device: '', device2: '' }, { color: '#1a73e8', toggle: { label: 'Hoparlör', icon: '🔊', color: '#b7791f' } }),
+      then: 'pickOutput',
+    },
+    { icon: '🔈', name: 'Ses çıkışına geç', desc: 'Tek bir aygıta', make: () => btn('Ses çıkışı', '🔈', { type: 'audio', do: 'output', device: '' }, { color: '#1a73e8' }), then: 'pickOutput' },
+    {
+      icon: '🎙️', name: 'Mikrofonu sustur / aç', desc: 'Bütün programlarda; durumu butonda görünür',
+      make: () => btn('Mikrofon açık', '🎙️', { type: 'audio', do: 'mic', state: 'on' }, { color: '#2f855a', toggle: { label: 'Mikrofon kapalı', icon: '🔇', color: '#9b2c2c', action: { type: 'audio', do: 'mic', state: 'off' } } }),
+    },
+    { icon: '🔊', name: 'Program sesini aç', desc: 'Örn. Spotify +10', make: () => btn('Ses +', '🔊', { type: 'audio', do: 'app', app: '', step: 10 }, { color: '#0e7490' }), then: 'pickAudioApp' },
+    { icon: '🔉', name: 'Program sesini kıs', desc: 'Örn. oyun −10', make: () => btn('Ses −', '🔉', { type: 'audio', do: 'app', app: '', step: -10 }, { color: '#0e7490' }), then: 'pickAudioApp' },
+    { icon: '🔇', name: 'Programı sessize al', make: () => btn('Sessiz', '🔇', { type: 'audio', do: 'app', app: '', mute: 'toggle' }, { color: '#4a5568' }), then: 'pickAudioApp' },
   ]],
   ['Sistem', [
     { icon: '🔒', name: 'Bilgisayarı kilitle', make: () => btn('Kilitle', '🔒', { type: 'open', target: 'rundll32.exe', args: 'user32.dll,LockWorkStation' }, { color: '#4a5568' }) },
@@ -151,6 +177,7 @@ const LIBRARY = [
       icon: '🎧', name: 'Sağırlaştır / aç', desc: 'Kimseyi duymazsın, seni de duymazlar',
       make: () => btn('Kulaklık açık', '🎧', { type: 'discord', do: 'deaf', state: 'on' }, { color: '#5865F2', toggle: { label: 'Sağırlaştırıldı', icon: '🔕', color: '#9b2c2c', action: { type: 'discord', do: 'deaf', state: 'off' } } }),
     },
+    { icon: '👥', name: 'Ses kanalındakiler', desc: 'Kim var, kim konuşuyor (canlı)', widget: 'voice', make: () => ({ widget: 'voice', color: '#5865F2' }) },
   ]],
   ['Soundpad', [
     { icon: '🔊', name: 'Ses çal', desc: 'Soundpad listesinden seç', make: () => btn('Ses', '🔊', DEFAULT_ACTION.soundpad(), { color: '#c4302b' }), then: 'pickSound' },
@@ -175,6 +202,8 @@ const WIDGET_ACTION = {
   disk: (b) => ({ type: 'open', target: (b.drive || 'C:') + '\\' }),
   net: () => ({ type: 'open', target: 'ms-settings:network' }),
   clock: () => ({ type: 'open', target: 'ms-clock:' }),
+  media: () => ({ type: 'media', key: 'playpause' }),
+  voice: () => ({ type: 'open', target: 'discord://' }),
 };
 
 // ---------- state ----------
@@ -493,6 +522,9 @@ async function load(quiet = false) {
   if (quiet) toast('Butonlar dışarıda değişti, yeniden yüklendi');
   const st = await api('GET', '/api/editor/stats');
   if (st.history) { DeckWidgets.load(st.history); DeckWidgets.refresh($('#grid')); }
+  DeckWidgets.setCoverBase('/api/editor/cover?');
+  const lv = await api('GET', '/api/editor/live');
+  if (lv.status === 200) { DeckWidgets.setLive('media', lv.media); DeckWidgets.setLive('voice', lv.voice); DeckWidgets.refresh(document); }
 }
 
 async function refreshInfo() {
@@ -515,6 +547,12 @@ function listen() {
     try { DeckWidgets.add(JSON.parse(ev.data)); } catch (e) { return; }
     DeckWidgets.refresh(document);
   });
+  for (const kind of ['media', 'voice']) {
+    es.addEventListener(kind, (ev) => {
+      try { DeckWidgets.setLive(kind, JSON.parse(ev.data)); } catch (e) { return; }
+      DeckWidgets.refreshKind(document, kind);
+    });
+  }
   es.addEventListener('clients', (ev) => {
     try { S.info.clients = JSON.parse(ev.data).count; } catch (e) { return; }
     renderDevices();
@@ -1327,8 +1365,8 @@ function runThen(then) {
   else if (then === 'text') focus('#f-text');
   else if (then === 'cmd') focus('#f-cmd');
   else if (then === 'scene') focus('#f-scene');
-  else if (then === 'pickSound' || then === 'pickSteam' || then === 'pickChannel') {
-    const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel' }[then]);
+  else if (['pickSound', 'pickSteam', 'pickChannel', 'pickOutput', 'pickAudioApp'].includes(then)) {
+    const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel', pickOutput: 'pick-device', pickAudioApp: 'pick-audio-app' }[then]);
     if (b) b.click();
   }
 }
@@ -1489,6 +1527,8 @@ const WIDGET_HINT = {
   disk: 'Diskin ne kadar dolu olduğu ve kalan boş alan.',
   net: 'Bu bilgisayarın o anki indirme (↓) ve yükleme (↑) hızı.',
   clock: 'Telefonun ya da tabletin kendi saati ve tarihi.',
+  media: 'Bilgisayarda şu an çalan şarkı ya da video: adı, sanatçısı, kapağı ve ne kadarının çaldığı. Spotify, tarayıcılar (YouTube) ve Windows\'un medya penceresinde görünen her şey.',
+  voice: 'Discord\'da girdiğin ses kanalındakiler; konuşanın resminin etrafı yeşil yanar. Discord bağlantısı gerekir (⚙️ Ayarlar → Discord).',
 };
 
 /** How many squares a button covers: it takes the empty squares to its right and below. */
@@ -1721,7 +1761,7 @@ function renderAction(wrap, a, opts = {}) {
   if (opts.step) typeSelect.style.cssText = 'width: 100%; margin-bottom: 8px';
   const builders = {
     open: openFields, keys: keysFields, media: mediaFields, text: textFields, cmd: cmdFields, macro: macroFields, page: pageFields,
-    obs: obsFields, wait: waitFields, soundpad: soundpadFields, steam: steamFields, discord: discordFields,
+    obs: obsFields, wait: waitFields, soundpad: soundpadFields, steam: steamFields, discord: discordFields, audio: audioFields,
   };
   const build = builders[a.type];
   if (build) build(body, a, Object.assign({}, opts, { rerender }));
@@ -2121,6 +2161,101 @@ async function pickChannel(onPick) {
     if (!r.channels.length) list.append(h('div', { class: 'pad hint', text: 'Bu sunucuda ses kanalı yok' }));
   };
   showGuilds();
+}
+
+function audioFields(body, a, opts) {
+  const what = a.do || 'mic';
+  body.append(field('Ne yapılsın?', select(AUDIO_DO, what, (v) => edit(() => {
+    resetAction(a, 'audio');
+    a.do = v;
+    if (v === 'mic') a.state = 'toggle';
+    else delete a.state;
+    if (v === 'output' || v === 'input') a.device = '';
+    if (v === 'app') { a.app = ''; a.step = 10; }
+  }, { after: opts.rerender }))));
+
+  if (what === 'mic') {
+    body.append(field('Nasıl?', select(MIC_STATE, a.state || 'toggle', (v) => setter(a, 'state')(v))),
+      hint('Windows\'un varsayılan mikrofonunu susturur: Discord, oyunlar, her şey için geçerli.'),
+      hint('Açık / kapalı (iki durumlu) buton yaparsan (1. durum "Sustur", 2. durum "Susturmayı kaldır") buton mikrofonun gerçek durumunu gösterir.'));
+    return;
+  }
+
+  if (what === 'output' || what === 'input') {
+    const flow = what;
+    const devField = (key, idKey, label, pickId) => {
+      const pick = () => pickDevice(flow, key === 'device2', (d) => {
+        edit(() => { a[key] = d.name; a[idKey] = d.id; }, { after: afterPick(opts) });
+        // the two-device button: after the first device, ask for the second right away
+        if (key === 'device' && a.device2 === '') requestAnimationFrame(() => { const n = $('#pick-device2'); if (n) n.click(); });
+      });
+      return field(label, row(
+        h('input', {
+          value: a[key] || '', placeholder: 'Aygıtın adı (bir kısmı yeter)', style: 'flex:1',
+          oninput: (e) => edit(() => { a[key] = e.target.value; delete a[idKey]; }, { coalesce: true, after: renderGrid }),
+        }),
+        h('button', { id: rootId(opts, pickId), text: '🔈 Listeden seç', onclick: pick })));
+    };
+    body.append(devField('device', 'id', flow === 'output' ? 'Hangi ses çıkışı?' : 'Hangi mikrofon?', 'pick-device'));
+    if (a.device2 !== undefined) {
+      body.append(devField('device2', 'id2', 'İkinci aygıt', 'pick-device2'),
+        hint('Her basışta öbür aygıta geçer. Açık / kapalı butonu olarak 1. durum 1. aygıtı, 2. durum 2. aygıtı gösterir; buton hangisi kullanılıyorsa onu gösterir.'),
+        h('button', { class: 'ghost', text: '✕ İkinci aygıtı kaldır (sadece bu aygıta geçsin)', onclick: () => edit(() => { delete a.device2; delete a.id2; }, { after: opts.rerender }) }));
+    } else {
+      body.append(h('button', { class: 'ghost', text: '+ İkinci aygıt (her basışta ikisi arasında geçsin)', onclick: () => edit(() => { a.device2 = ''; }, { after: opts.rerender }) }));
+    }
+    body.append(hint('Oyunlar, müzik ve aramalar (Discord) için birlikte değişir.'));
+    return;
+  }
+
+  // a program's volume
+  const b = opts.button;
+  const mode = a.mute ? 'mute' : (a.step || 0) < 0 ? 'down' : 'up';
+  const pick = () => pickAudioApp((p) => edit(() => {
+    a.app = p.app;
+    if (isNewLabel(b, 'Ses +', 'Ses −', 'Sessiz')) b.label = p.title + (mode === 'mute' ? ' sessiz' : mode === 'down' ? ' −' : ' +');
+  }, { after: afterPick(opts) }));
+  body.append(
+    field('Hangi program?', row(
+      h('input', { class: 'mono', value: a.app || '', placeholder: 'Spotify', style: 'flex:1', oninput: (e) => setter(a, 'app')(e.target.value.trim()) }),
+      h('button', { id: rootId(opts, 'pick-audio-app'), text: '🎚️ Listeden seç', onclick: pick })),
+    hint('Programın dosya adı (Spotify, Discord, chrome…). Listede o an ses çıkaran programlar görünür.')),
+    field('Ne yapılsın?', select(APP_DO, mode, (v) => edit(() => {
+      delete a.mute;
+      delete a.step;
+      if (v === 'mute') a.mute = 'toggle';
+      else a.step = v === 'down' ? -10 : 10;
+    }, { after: opts.rerender }))));
+  if (mode !== 'mute') {
+    body.append(field('Her basışta ne kadar? (%)', number(Math.abs(a.step || 10), 1, 100, (v) => setter(a, 'step')(mode === 'down' ? -v : v))));
+  }
+}
+
+async function pickDevice(flow, second, onPick) {
+  const what = flow === 'output' ? (second ? '🔈 İkinci ses çıkışını seç' : '🔈 Ses çıkışı seç') : (second ? '🎙️ İkinci mikrofonu seç' : '🎙️ Mikrofon seç');
+  const { body, close } = openModal(what);
+  const list = h('div', { class: 'app-list' }, h('div', { class: 'pad hint', text: 'Ses aygıtları okunuyor…' }));
+  body.append(list);
+  const r = await api('GET', '/api/editor/audio/devices?flow=' + flow);
+  if (!r.ok) { list.replaceChildren(h('div', { class: 'pad err', text: r.error || 'Okunamadı' })); return; }
+  list.replaceChildren(...r.devices.map((d) => h('button', { class: 'app', onclick: () => { close(); onPick(d); } },
+    h('span', { class: 'app-name', text: d.name }),
+    h('span', { class: 'app-id', text: d.default ? 'şu an kullanılan' : '' }))));
+  if (!r.devices.length) list.append(h('div', { class: 'pad hint', text: 'Bağlı aygıt yok' }));
+  body.append(hint('Listede olmayan bir aygıt (ör. şu an takılı olmayan kulaklık) için adını elle yazabilirsin.'));
+}
+
+async function pickAudioApp(onPick) {
+  const { body, close } = openModal('🎚️ Program seç');
+  const list = h('div', { class: 'app-list' }, h('div', { class: 'pad hint', text: 'Ses çıkaran programlar okunuyor…' }));
+  body.append(list);
+  const r = await api('GET', '/api/editor/audio/apps');
+  if (!r.ok) { list.replaceChildren(h('div', { class: 'pad err', text: r.error || 'Okunamadı' })); return; }
+  list.replaceChildren(...r.apps.map((p) => h('button', { class: 'app', onclick: () => { close(); onPick(p); } },
+    h('span', { class: 'app-name', text: p.title }),
+    h('span', { class: 'app-id', text: `${p.app} · %${p.volume}${p.muted ? ' · sessiz' : ''}` }))));
+  if (!r.apps.length) list.append(h('div', { class: 'pad hint', text: 'Şu an ses çıkaran program yok' }));
+  body.append(hint('Program listede yoksa önce onda bir şey çal (ya da adını elle yaz).'));
 }
 
 // keys and text go to whichever window is in front, so testing them waits a moment for you to switch windows

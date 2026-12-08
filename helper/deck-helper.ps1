@@ -2,7 +2,7 @@
 # The Node server starts this once and keeps it running, so a button press does not pay for a new PowerShell.
 # Protocol (ASCII only, one line each):
 #   in : "<id> <base64 of UTF-8 JSON>"   e.g. {"cmd":"keys","vks":[17,16,77],"hold":40}
-#   out: "<id> ok" | "<id> err <base64 of UTF-8 message>"
+#   out: "<id> ok" | "<id> ok <base64 of UTF-8 JSON answer>" | "<id> err <base64 of UTF-8 message>"
 # This file is kept ASCII-only: Windows PowerShell 5.1 reads BOM-less scripts in the ANSI code page.
 
 $ErrorActionPreference = 'Stop'
@@ -170,6 +170,400 @@ public static class DeckShellIcon {
 }
 '@
 
+# Sound devices, microphone mute and per-program volume. Compiled on first use only.
+$audioSource = @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+// Windows Core Audio: playback / recording devices, the default device, microphone mute, per-app volume.
+public static class DeckAudio {
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
+    [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PolicyConfigCom { }
+
+    [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceEnumerator {
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+    }
+    [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceCollection {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int Item(int index, out IMMDevice device);
+    }
+    [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDevice {
+        [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+        [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+    [StructLayout(LayoutKind.Sequential)] struct PropertyKey { public Guid fmtid; public int pid; }
+    [StructLayout(LayoutKind.Explicit)] struct PropVariant {
+        [FieldOffset(0)] public ushort vt;
+        [FieldOffset(8)] public IntPtr pointer;
+        [FieldOffset(16)] public IntPtr rest;
+    }
+    [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetAt(int index, out PropertyKey key);
+        [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+    }
+    [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioEndpointVolume {
+        [PreserveSig] int RegisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int UnregisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int GetChannelCount(out int count);
+        [PreserveSig] int SetMasterVolumeLevel(float db, IntPtr ctx);
+        [PreserveSig] int SetMasterVolumeLevelScalar(float level, IntPtr ctx);
+        [PreserveSig] int GetMasterVolumeLevel(out float db);
+        [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+        [PreserveSig] int SetChannelVolumeLevel(int channel, float db, IntPtr ctx);
+        [PreserveSig] int SetChannelVolumeLevelScalar(int channel, float level, IntPtr ctx);
+        [PreserveSig] int GetChannelVolumeLevel(int channel, out float db);
+        [PreserveSig] int GetChannelVolumeLevelScalar(int channel, out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr ctx);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+    [Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionManager2 {
+        [PreserveSig] int GetAudioSessionControl(IntPtr sessionGuid, int flags, out IntPtr control);
+        [PreserveSig] int GetSimpleAudioVolume(IntPtr sessionGuid, int flags, out IntPtr volume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessions);
+    }
+    [Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionEnumerator {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetSession(int index, [MarshalAs(UnmanagedType.IUnknown)] out object session);
+    }
+    [Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionControl2 {
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string name, IntPtr ctx);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string path);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string path, IntPtr ctx);
+        [PreserveSig] int GetGroupingParam(out Guid param);
+        [PreserveSig] int SetGroupingParam(IntPtr param, IntPtr ctx);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr client);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr client);
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetProcessId(out int pid);
+        [PreserveSig] int IsSystemSoundsSession();
+    }
+    [Guid("87CE5498-68D6-44E5-9215-6F7E4E6A0F6A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ISimpleAudioVolume {
+        [PreserveSig] int SetMasterVolume(float level, IntPtr ctx);
+        [PreserveSig] int GetMasterVolume(out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr ctx);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+    [Guid("1C158861-B533-4B30-B1CF-E853E51C59B8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IChannelAudioVolume {
+        [PreserveSig] int GetChannelCount(out int count);
+        [PreserveSig] int SetChannelVolume(int index, float level, IntPtr ctx);
+        [PreserveSig] int GetChannelVolume(int index, out float level);
+        [PreserveSig] int SetAllVolumes(int count, [MarshalAs(UnmanagedType.LPArray)] float[] levels, IntPtr ctx);
+        [PreserveSig] int GetAllVolumes(int count, [MarshalAs(UnmanagedType.LPArray)] float[] levels);
+    }
+    // not documented, but what the Sound control panel itself uses to change the default device
+    [Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPolicyConfig {
+        [PreserveSig] int GetMixFormat(IntPtr a, IntPtr b);
+        [PreserveSig] int GetDeviceFormat(IntPtr a, int b, IntPtr c);
+        [PreserveSig] int ResetDeviceFormat(IntPtr a);
+        [PreserveSig] int SetDeviceFormat(IntPtr a, IntPtr b, IntPtr c);
+        [PreserveSig] int GetProcessingPeriod(IntPtr a, int b, IntPtr c, IntPtr d);
+        [PreserveSig] int SetProcessingPeriod(IntPtr a, IntPtr b);
+        [PreserveSig] int GetShareMode(IntPtr a, IntPtr b);
+        [PreserveSig] int SetShareMode(IntPtr a, IntPtr b);
+        [PreserveSig] int GetPropertyValue(IntPtr a, IntPtr b, IntPtr c);
+        [PreserveSig] int SetPropertyValue(IntPtr a, IntPtr b, IntPtr c);
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+    }
+
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant pv);
+
+    const int CLSCTX_ALL = 23;
+    const int RENDER = 0, CAPTURE = 1;
+
+    class Dev { public string Id; public string Name; public IMMDevice D; }
+    // a program's volume: the mixer's own slider when Windows offers it, otherwise the session's channel volumes
+    // (some Windows builds no longer hand out the slider to other programs)
+    static Dictionary<string, float> beforeMute = new Dictionary<string, float>();
+    class Session {
+        public string App; public string Title;
+        public ISimpleAudioVolume Simple; public IChannelAudioVolume Channels;
+        float[] All() {
+            int n; Channels.GetChannelCount(out n);
+            float[] v = new float[Math.Max(1, n)];
+            if (n > 0) Channels.GetAllVolumes(n, v);
+            return v;
+        }
+        public float Get() {
+            float v;
+            if (Simple != null) { Simple.GetMasterVolume(out v); return v; }
+            v = 0; foreach (float x in All()) v = Math.Max(v, x);
+            return v;
+        }
+        public void Set(float level) {
+            if (Simple != null) { Check(Simple.SetMasterVolume(level, IntPtr.Zero)); return; }
+            float[] v = All();
+            for (int i = 0; i < v.Length; i++) v[i] = level;
+            Check(Channels.SetAllVolumes(v.Length, v, IntPtr.Zero));
+        }
+        public bool Muted() {
+            bool m;
+            if (Simple != null) { Simple.GetMute(out m); return m; }
+            return Get() < 0.005f;
+        }
+        public void Mute(bool on) {
+            if (Simple != null) { Check(Simple.SetMute(on, IntPtr.Zero)); return; }
+            string k = App.ToLowerInvariant();
+            if (on) { float now = Get(); if (now >= 0.005f) beforeMute[k] = now; Set(0f); }
+            else if (Muted()) { float back; Set(beforeMute.TryGetValue(k, out back) ? back : 1f); }
+        }
+    }
+
+    static void Check(int hr) { if (hr != 0) Marshal.ThrowExceptionForHR(hr); }
+    static IMMDeviceEnumerator Enumerator() { return (IMMDeviceEnumerator)new MMDeviceEnumeratorCom(); }
+
+    static string Q(string s) {
+        StringBuilder b = new StringBuilder("\"");
+        foreach (char c in s ?? "") {
+            if (c == '"' || c == '\\') b.Append('\\').Append(c);
+            else if (c < 32) b.AppendFormat("\\u{0:x4}", (int)c);
+            else b.Append(c);
+        }
+        return b.Append('"').ToString();
+    }
+    static string B(bool v) { return v ? "true" : "false"; }
+
+    static string NameOf(IMMDevice d) {
+        IPropertyStore store;
+        if (d.OpenPropertyStore(0, out store) != 0) return "";
+        PropertyKey key = new PropertyKey();
+        key.fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"); // PKEY_Device_FriendlyName
+        key.pid = 14;
+        PropVariant v;
+        if (store.GetValue(ref key, out v) != 0) return "";
+        string s = v.vt == 31 ? Marshal.PtrToStringUni(v.pointer) : "";
+        PropVariantClear(ref v);
+        return s ?? "";
+    }
+
+    static List<Dev> List(int flow) {
+        IMMDeviceCollection c;
+        Check(Enumerator().EnumAudioEndpoints(flow, 1, out c)); // DEVICE_STATE_ACTIVE
+        int n;
+        Check(c.GetCount(out n));
+        List<Dev> list = new List<Dev>();
+        for (int i = 0; i < n; i++) {
+            IMMDevice d;
+            if (c.Item(i, out d) != 0) continue;
+            Dev x = new Dev();
+            x.D = d;
+            d.GetId(out x.Id);
+            x.Name = NameOf(d);
+            list.Add(x);
+        }
+        return list;
+    }
+
+    static Dev Default(int flow, int role) {
+        IMMDevice d;
+        if (Enumerator().GetDefaultAudioEndpoint(flow, role, out d) != 0) return null;
+        Dev x = new Dev();
+        x.D = d;
+        d.GetId(out x.Id);
+        x.Name = NameOf(d);
+        return x;
+    }
+
+    static string DevJson(Dev d) {
+        return d == null ? "null" : "{\"id\":" + Q(d.Id) + ",\"name\":" + Q(d.Name) + "}";
+    }
+
+    /** [{id, name, default}] of the playback (0) or recording (1) devices. */
+    public static string Devices(int flow) {
+        Dev def = Default(flow, 0);
+        StringBuilder b = new StringBuilder("[");
+        foreach (Dev d in List(flow)) {
+            if (b.Length > 1) b.Append(',');
+            b.Append("{\"id\":" + Q(d.Id) + ",\"name\":" + Q(d.Name) + ",\"default\":" + B(def != null && def.Id == d.Id) + "}");
+        }
+        return b.Append(']').ToString();
+    }
+
+    /** Makes a device the default one for everything (games, music and calls). Found by id, then by name. */
+    public static string SetDefault(int flow, string id, string name) {
+        List<Dev> list = List(flow);
+        Dev hit = null;
+        foreach (Dev d in list) if (hit == null && !string.IsNullOrEmpty(id) && d.Id == id) hit = d;
+        foreach (Dev d in list) if (hit == null && string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase)) hit = d;
+        if (!string.IsNullOrEmpty(name)) foreach (Dev d in list) if (hit == null && d.Name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) hit = d;
+        if (hit == null) throw new Exception("no-device");
+        IPolicyConfig p = (IPolicyConfig)new PolicyConfigCom();
+        for (int role = 0; role < 3; role++) Check(p.SetDefaultEndpoint(hit.Id, role));
+        return DevJson(hit);
+    }
+
+    static IAudioEndpointVolume Volume(IMMDevice d) {
+        Guid iid = typeof(IAudioEndpointVolume).GUID;
+        object o;
+        Check(d.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out o));
+        return (IAudioEndpointVolume)o;
+    }
+
+    // the default microphone for apps and the one for calls (Discord, Teams) can differ: both are muted together
+    static List<Dev> Mics() {
+        List<Dev> list = new List<Dev>();
+        Dev a = Default(CAPTURE, 0), b = Default(CAPTURE, 2);
+        if (a != null) list.Add(a);
+        if (b != null && (a == null || a.Id != b.Id)) list.Add(b);
+        if (list.Count == 0) throw new Exception("no-mic");
+        return list;
+    }
+
+    /** state: 1 mute, 0 unmute, -1 the other way round. Returns whether the microphone is muted now. */
+    public static bool SetMic(int state) {
+        List<Dev> mics = Mics();
+        bool now;
+        Check(Volume(mics[0].D).GetMute(out now));
+        bool want = state == 1 ? true : state == 0 ? false : !now;
+        foreach (Dev d in mics) Check(Volume(d.D).SetMute(want, IntPtr.Zero));
+        return want;
+    }
+
+    /** What the two-state buttons show: microphone muted, default playback and recording device. */
+    public static string State() {
+        string mic = "null";
+        try { bool m; Check(Volume(Mics()[0].D).GetMute(out m)); mic = B(m); } catch (Exception) { }
+        return "{\"mic\":" + mic + ",\"output\":" + DevJson(Default(RENDER, 0)) + ",\"input\":" + DevJson(Default(CAPTURE, 0)) + "}";
+    }
+
+    static List<Session> Sessions(bool titles) {
+        List<Session> list = new List<Session>();
+        Guid iid = typeof(IAudioSessionManager2).GUID;
+        foreach (Dev dev in List(RENDER)) {
+            object o;
+            if (dev.D.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out o) != 0) continue;
+            IAudioSessionEnumerator en;
+            if (((IAudioSessionManager2)o).GetSessionEnumerator(out en) != 0) continue;
+            int n;
+            en.GetCount(out n);
+            for (int i = 0; i < n; i++) {
+                object so;
+                if (en.GetSession(i, out so) != 0) continue;
+                IAudioSessionControl2 c = (IAudioSessionControl2)so;
+                int st, pid;
+                c.GetState(out st);
+                if (st == 2 || c.IsSystemSoundsSession() == 0) continue; // expired, or Windows' own sounds
+                c.GetProcessId(out pid);
+                if (pid == 0) continue;
+                Session s = new Session();
+                s.Simple = so as ISimpleAudioVolume;
+                if (s.Simple == null) s.Channels = so as IChannelAudioVolume;
+                if (s.Simple == null && s.Channels == null) continue;
+                try {
+                    Process p = Process.GetProcessById(pid);
+                    s.App = p.ProcessName;
+                    if (titles) { try { s.Title = p.MainModule.FileVersionInfo.FileDescription; } catch (Exception) { } }
+                } catch (Exception) { continue; }
+                if (string.IsNullOrEmpty(s.Title)) s.Title = s.App;
+                list.Add(s);
+            }
+        }
+        return list;
+    }
+
+    /** Programs that play sound right now (one per program): [{app, title, volume, muted}]. */
+    public static string Apps() {
+        StringBuilder b = new StringBuilder("[");
+        List<string> seen = new List<string>();
+        foreach (Session s in Sessions(true)) {
+            string k = s.App.ToLowerInvariant();
+            if (seen.Contains(k)) continue;
+            seen.Add(k);
+            if (b.Length > 1) b.Append(',');
+            b.Append("{\"app\":" + Q(s.App) + ",\"title\":" + Q(s.Title) + ",\"volume\":" + (int)Math.Round(s.Get() * 100) + ",\"muted\":" + B(s.Muted()) + "}");
+        }
+        return b.Append(']').ToString();
+    }
+
+    /** One program's volume: step in percent (+10, -10), mute 1 / 0 / -1 (the other way round) / -2 (leave). */
+    public static string AppVolume(string app, int step, int mute) {
+        string want = (app ?? "").Trim();
+        if (want.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) want = want.Substring(0, want.Length - 4);
+        List<Session> hits = Sessions(false).FindAll(delegate (Session s) { return string.Equals(s.App, want, StringComparison.OrdinalIgnoreCase); });
+        if (hits.Count == 0) throw new Exception("no-app");
+        bool muted = hits[0].Muted();
+        bool muteTo = mute == 1 ? true : mute == 0 ? false : mute == -1 ? !muted : (step > 0 ? false : muted); // turning up unmutes
+        float level = hits[0].Get();
+        if (step != 0) {
+            if (muted && step > 0) { foreach (Session s in hits) s.Mute(false); level = hits[0].Get(); }
+            level = Math.Max(0f, Math.Min(1f, level + step / 100f));
+            foreach (Session s in hits) s.Set(level);
+        }
+        if (step == 0 || mute >= 0) foreach (Session s in hits) s.Mute(muteTo);
+        return "{\"volume\":" + (int)Math.Round(hits[0].Get() * 100) + ",\"muted\":" + B(hits[0].Muted()) + "}";
+    }
+}
+'@
+
+# "Now playing": what Windows shows in its media flyout (Spotify, browsers, players). Loaded on first use.
+$script:mediaManager = $null
+function Wait-WinRt($op, [Type]$type) {
+    $task = $script:asTask.MakeGenericMethod($type).Invoke($null, @($op))
+    if (-not $task.Wait(3000)) { throw 'timeout' }
+    $task.Result
+}
+function Get-NowPlaying([string]$known) {
+    if (-not $script:mediaManager) {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+        $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+        $script:asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+            $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+        } | Select-Object -First 1
+        # PowerShell cannot pick this overload for a WinRT stream by itself; reflection can
+        $script:asStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [Type[]]@([Windows.Storage.Streams.IInputStream]))
+        $script:mediaManager = Wait-WinRt ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+    }
+    $s = $script:mediaManager.GetCurrentSession()
+    if (-not $s) { return '{"none":true}' }
+    $p = Wait-WinRt ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+    $info = $s.GetPlaybackInfo()
+    $tl = $s.GetTimelineProperties()
+    $playing = [string]$info.PlaybackStatus -eq 'Playing'
+    $pos = $tl.Position.TotalSeconds
+    if ($playing -and $tl.LastUpdatedTime.Year -gt 2000) { $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds }
+    $r = [ordered]@{
+        app = [string]$s.SourceAppUserModelId
+        title = [string]$p.Title
+        artist = [string]$p.Artist
+        album = [string]$p.AlbumTitle
+        playing = $playing
+        pos = [Math]::Round($pos, 1)
+        dur = [Math]::Round($tl.EndTime.TotalSeconds, 1)
+    }
+    $r.key = "$($r.app)|$($r.title)|$($r.artist)"
+    if ($r.key -ne $known -and $p.Thumbnail) {
+        try {
+            $stream = Wait-WinRt ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+            $ns = $script:asStream.Invoke($null, @($stream))
+            $ms = New-Object System.IO.MemoryStream
+            $ns.CopyTo($ms)
+            $ns.Dispose()
+            if ($ms.Length -gt 0 -and $ms.Length -lt 4MB) { $r.cover = [Convert]::ToBase64String($ms.ToArray()) }
+        } catch { }
+    }
+    ConvertTo-Json -InputObject $r -Compress
+}
+
 function Send-Reply([string]$id, [string]$status, [string]$message) {
     $line = "$id $status"
     if ($message) { $line += ' ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message)) }
@@ -189,6 +583,7 @@ while ($true) {
     try {
         $json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[1]))
         $m = $json | ConvertFrom-Json
+        $out = ''
         switch ([string]$m.cmd) {
             'keys' { [DeckInput]::Combo([uint16[]]$m.vks, [int]$m.hold) }
             'text' { [DeckInput]::Text([string]$m.text) }
@@ -206,11 +601,27 @@ while ($true) {
                 }
                 [DeckShellIcon]::Save([string]$m.name, [int]$m.size, [string]$m.out)
             }
+            'audio' {
+                if (-not ('DeckAudio' -as [type])) { Add-Type -TypeDefinition $audioSource }
+                $flow = if ($m.flow -eq 'input') { 1 } else { 0 }
+                switch ([string]$m.op) {
+                    'devices' { $out = [DeckAudio]::Devices($flow) }
+                    'default' { $out = [DeckAudio]::SetDefault($flow, [string]$m.id, [string]$m.name) }
+                    'mic' { $out = if ([DeckAudio]::SetMic([int]$m.state)) { 'true' } else { 'false' } }
+                    'state' { $out = [DeckAudio]::State() }
+                    'apps' { $out = [DeckAudio]::Apps() }
+                    'appvol' { $out = [DeckAudio]::AppVolume([string]$m.app, [int]$m.step, [int]$m.mute) }
+                    default { throw "unknown audio command: $($m.op)" }
+                }
+            }
+            'nowplaying' { $out = Get-NowPlaying ([string]$m.known) }
             'ping' { }
             default { throw "unknown command: $($m.cmd)" }
         }
-        Send-Reply $id 'ok' ''
+        Send-Reply $id 'ok' $out
     } catch {
-        Send-Reply $id 'err' $_.Exception.Message
+        $e = $_.Exception
+        if ($e -is [System.Management.Automation.MethodInvocationException] -and $e.InnerException) { $e = $e.InnerException } # the real reason of a failed .NET call
+        Send-Reply $id 'err' $e.Message
     }
 }

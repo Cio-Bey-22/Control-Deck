@@ -80,6 +80,7 @@
       render(false);
       fullscreenHint();
       if (hasWidgets(r)) loadStats();
+      if (hasWidgets(r, true)) loadLive();
       if (r.error) toast(r.error, true);
       connectEvents();
     }, function () {
@@ -119,6 +120,15 @@
       try { d = JSON.parse(ev.data); } catch (e) { return; }
       DeckWidgets.add(d);
       DeckWidgets.refresh(grid);
+    });
+    // what's playing and who is in my Discord voice channel
+    es.addEventListener('media', function (ev) {
+      try { DeckWidgets.setLive('media', JSON.parse(ev.data)); } catch (e) { return; }
+      DeckWidgets.refreshKind(grid, 'media');
+    });
+    es.addEventListener('voice', function (ev) {
+      try { DeckWidgets.setLive('voice', JSON.parse(ev.data)); } catch (e) { return; }
+      DeckWidgets.refreshKind(grid, 'voice');
     });
     // a two-state button changed state (pressed here or on another device)
     es.addEventListener('state', function (ev) {
@@ -325,12 +335,28 @@
     return el;
   }
 
-  function hasWidgets(cfg) {
+  var LIVE_TILES = { media: true, voice: true };
+
+  /** Info tiles that need system info (or, with live, the ones for what's playing and the voice channel). */
+  function hasWidgets(cfg, live) {
     for (var p = 0; p < cfg.pages.length; p++) {
       var list = cfg.pages[p].buttons;
-      for (var i = 0; i < list.length; i++) if (list[i] && list[i].widget && list[i].widget !== 'clock') return true;
+      for (var i = 0; i < list.length; i++) {
+        var w = list[i] && list[i].widget;
+        if (w && w !== 'clock' && !!LIVE_TILES[w] === !!live) return true;
+      }
     }
     return false;
+  }
+
+  function loadLive() {
+    DeckWidgets.setCoverBase('/api/cover?' + (state.token ? 't=' + encodeURIComponent(state.token) + '&' : ''));
+    api('GET', '/api/live').then(function (r) {
+      if (r.status !== 200) return;
+      DeckWidgets.setLive('media', r.media);
+      DeckWidgets.setLive('voice', r.voice);
+      DeckWidgets.refresh(grid);
+    }, function () { /* news comes with the next change anyway */ });
   }
 
   function loadStats() {
