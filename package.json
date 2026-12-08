@@ -1,7 +1,7 @@
 {
   "name": "control-deck",
   "productName": "Control Deck",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "iPad / telefon için Stream Deck benzeri buton paneli",
   "main": "app/main.js",
   "author": "Control",
