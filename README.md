@@ -71,6 +71,11 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **Sistem bilgisi kutucukları:** **İşlemci** (kullanım %), **Bellek** (RAM), **Ekran kartı** (NVIDIA: kullanım, sıcaklık, VRAM), **Disk** (doluluk, boş yer),
   **İnternet** (indirme / yükleme hızı) ve **Saat**. 2 saniyede bir yenilenir; 2 kare ya da daha büyük kutucuklarda son 2 dakikanın grafiği çizilir.
   Kutucuğa basınca bir şey olmaz; istersen **⚡ Basınca** sekmesinden bir eylem verebilirsin (örneğin işlemci kutucuğu Görev Yöneticisi'ni açsın).
+- **Discord, Soundpad, Steam:** sağdaki listede kendi bölümleri var:
+  - **Discord:** seçtiğin ses kanalına tek dokunuşla gir, kanaldan çık, mikrofonu sustur, sağırlaştır. Bir kez kurulum ister (aşağıda, Ayarlar → Discord).
+  - **Soundpad:** listeden bir ses seç (▶ ile önce dinle), kim duysun: herkes, sadece sen ya da sadece karşı taraf. Durdur, duraklat ve rastgele ses de var. Soundpad açık olmalı.
+  - **Steam:** bu bilgisayarda "Beni hatırla" ile girilmiş hesaplar arasında geçiş. Basınca Steam kapanır ve seçtiğin hesapla açılır; şifre okunmaz ve saklanmaz.
+    Kütüphane, arkadaşlar, mağaza ve Big Picture butonları da var.
 - **▶ Dene:** butonu çalıştırır. Tuş ve yazı eylemlerinde 3 sn bekler; o sürede hedef pencereye geç.
 - **Sayfalar:** **+ Sayfa** alttaki sekmelere yeni sayfa ekler. **+ Klasör** sekmelerde görünmeyen, bir butonla açılan alt sayfa yapar; panelde sol üstte **‹ Geri** çıkar.
 - **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. Telefon ya da tablet dikey tutulunca satır ve sütun yer değiştirir
@@ -87,6 +92,7 @@ Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
 | Uygulama | Sürüm, Windows ile başlat, güncellemeler |
 | Telefon ve tablet bağlantısı | PIN (4–8 rakam; değişince bağlı cihazlar yeni PIN'i sorar), port (değişince uygulama yeniden başlar) |
 | OBS Studio | WebSocket adresi ve şifresi, **Bağlantıyı dene** |
+| Discord | Discord butonları için Client ID ve Client Secret, **Bağlan** |
 | Yedekler ve dosyalar | Günlük yedekler (son 14 gün) ve geri yükleme, butonları dışa / içe aktarma, veri klasörünü açma |
 
 ### OBS
@@ -95,6 +101,19 @@ Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
 2. Control Deck → **Ayarlar → OBS Studio**'ya yapıştır, **Bağlantıyı dene**.
 3. Sağdaki listenin **OBS Studio** bölümünden sahne, kayıt, yayın, mikrofon butonlarını ekle.
 
+### Discord
+
+Discord, ses kanalına sokma ve mikrofon komutlarını sadece kullanıcının kendi oluşturduğu bir uygulamaya izin veriyor. Bir kez yapılır:
+
+1. [discord.com/developers/applications](https://discord.com/developers/applications) → **New Application**. Adı "Control Deck" olabilir. Team seçme, kişisel olsun.
+2. Soldan **OAuth2**: **Client ID**'yi kopyala; **Reset Secret** ile **Client Secret**'ı al.
+3. Aynı sayfada **Redirects → Add Redirect** → `http://localhost` yaz, **Save Changes**.
+4. Control Deck → **Ayarlar → Discord**'a ikisini yapıştır, **Bağlan**'a bas. Discord'da açılan pencerede **Yetkilendir**'e bas.
+
+Secret ve izin sadece bu bilgisayarda, `ayarlar.json`'da durur. Butonların çalışması için Discord masaüstü uygulaması açık olmalı.
+Discord'un yayını (Go Live) başlatan bir komutu yok. Yayın için **OBS → Yayın başlat / durdur** butonunu kullan.
+Discord'un **Ayarlar → Tuş Atamaları**'nda bir tuş atadığın her şey (ör. ekran paylaşımı) için de **Kısayol tuşu** butonu kullanılabilir.
+
 ## Veri klasörü
 
 Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü düğmesi açar):
@@ -102,7 +121,7 @@ Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü
 | Dosya | Ne işe yarar |
 |---|---|
 | `butonlar.json` | Sayfalar ve butonlar |
-| `ayarlar.json` | PIN, port, OBS şifresi. **Kimseyle paylaşma** |
+| `ayarlar.json` | PIN, port, OBS şifresi, Discord Client Secret ve izni. **Kimseyle paylaşma** |
 | `icons/` | Yüklediğin resimler ve uygulama simgeleri |
 | `yedekler/` | Her günün ilk değişikliğinden önceki hâli |
 | `deck.log` | Kayıtlar |
@@ -171,6 +190,9 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `wait` | `{ "type": "wait", "ms": 500 }` | Makro içinde bekleme (en fazla 10 sn) |
 | `page` | `{ "type": "page", "page": "Oyun" }` | Panelde başka sayfaya ya da klasöre geçer. Sayfa adı, numarası (`1`), `"next"` ya da `"prev"` |
 | `obs` | `{ "type": "obs", "scene": "Oyun" }` ya da `{ "type": "obs", "request": "ToggleRecord" }` | OBS sahnesi ya da obs-websocket isteği (`ToggleStream`, `ToggleInputMute`, `SaveReplayBuffer` …) |
+| `discord` | `{ "type": "discord", "do": "join", "channel": "123456789012345678" }` | `do`: `join` (ses kanalına gir, `channel` = kanal kimliği), `leave`, `mute`, `deaf`. `mute` ve `deaf` için `"state"`: `toggle` (varsayılan), `on`, `off` |
+| `soundpad` | `{ "type": "soundpad", "title": "Alkış", "to": "mic" }` | `do`: `play` (varsayılan), `stop`, `pause`, `random`. Ses `title` (Soundpad'deki adı), `file` ya da `index` ile bulunur. `to`: `both` (varsayılan), `speakers`, `mic` |
+| `steam` | `{ "type": "steam", "account": "giris_adi" }` | Steam'i kapatıp bu hesapla (Steam giriş adı) yeniden açar |
 
 #### Tuş adları (`keys` için)
 
@@ -200,6 +222,9 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 | Panel "Bilgisayara ulaşılamıyor" diyor | **📱 Cihaz bağla** penceresindeki ağ denetimine bak (Genel profil ya da güvenlik duvarı). İkisi aynı modemde mi? |
 | Tuş butonları bir programda çalışmıyor | O program **yönetici olarak** çalışıyorsa (bazı oyunlar, Görev Yöneticisi) Windows normal programların ona tuş göndermesine izin vermez. Control Deck'i de yönetici olarak çalıştır |
 | Bir oyun tuşları algılamıyor | Butona `"hold": 80` ekle (tuşları biraz daha uzun basılı tutar) |
+| Discord butonu "Discord bağlı değil" diyor | **Ayarlar → Discord**'daki kurulumu yap. "Client ID geçersiz": ID'yi yanlış kopyalamışsın. "Redirects": 3. adımdaki `http://localhost`'u ekle |
+| Soundpad butonu "Soundpad açık değil" diyor | Soundpad'i aç. Ses adını Soundpad'de değiştirdiysen butondaki sesi yeniden seç |
+| Steam hesabı şifre soruyor | O hesapla Steam'e bir kez "Beni hatırla" işaretli giriş yap; sonraki geçişler şifresiz olur |
 | Butonda kırmızı ❗ var | O butonun ayarında eksik var; butona tıkla, sağda ne olduğu yazar |
 | PIN'i unuttum | Uygulamada **📱 Cihaz bağla** ya da tepsi menüsü |
 | "Port 7700 kullanımda" | Control Deck zaten açık (eski `node server.js` penceresi gibi) ya da başka bir program o portu kullanıyor: `%APPDATA%\Control Deck\ayarlar.json`'da `port` değiştir |
@@ -237,6 +262,9 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `lib/actions.js` | Eylem türleri, tuş adları, butonların denetimi |
 | `lib/helper.js` + `helper/deck-helper.ps1` | Tuş gönderen, program açan ve uygulama simgelerini çıkaran PowerShell yardımcısı |
 | `lib/obs.js` | OBS WebSocket bağlantısı |
+| `lib/discord.js` | Discord'un yerel RPC bağlantısı (ses kanalı, mikrofon) ve OAuth izni |
+| `lib/soundpad.js` | Soundpad'in uzaktan kontrolü (named pipe) |
+| `lib/steam.js` | Steam hesap geçişi (`loginusers.vdf` ve kayıt defteri) |
 | `editor/` | Uygulamanın arayüzü (butonları tasarlama) |
 | `public/` | Telefonda ve tablette açılan panel (iPad mini 2'deki Safari 12 ile de çalışsın diye düz JavaScript) |
 | `varsayilan-butonlar.json` | İlk kurulumda gelen örnek butonlar |

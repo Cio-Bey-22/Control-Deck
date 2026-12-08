@@ -262,6 +262,8 @@ details.more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; 
 .app-list .app:hover { background: var(--panel2); }
 .app-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .app-id { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.app-list .sound { align-items: center; cursor: pointer; border-radius: 8px; padding: 4px 10px 4px 4px; }
+.app-list .sound .app-name { flex: 1; }
 .pad { padding: 20px 10px; }
 .err { color: #ff8589; }
 .good { color: #6ee7a0; }

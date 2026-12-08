@@ -14,10 +14,13 @@ const ACTION_TYPES = [
   ['macro', '🔁 Makro (birkaç eylem sırayla)'],
   ['page', '📄 Panelde sayfa / klasör aç'],
   ['obs', '🎬 OBS'],
+  ['soundpad', '🔊 Soundpad'],
+  ['steam', '🎮 Steam hesabına geç'],
+  ['discord', '💬 Discord'],
 ];
 const STEP_TYPES = ACTION_TYPES.filter(([t]) => t !== 'macro' && t !== 'page').concat([['wait', '⏱️ Bekle']]);
 const TOGGLE_TYPES = ACTION_TYPES.filter(([t]) => t !== 'page');
-const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬' };
+const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬' };
 const DEFAULT_ACTION = {
   open: () => ({ type: 'open', target: '' }),
   keys: () => ({ type: 'keys', keys: '' }),
@@ -28,6 +31,16 @@ const DEFAULT_ACTION = {
   page: () => ({ type: 'page', page: 'next' }),
   obs: () => ({ type: 'obs', scene: '' }),
   wait: () => ({ type: 'wait', ms: 500 }),
+  soundpad: () => ({ type: 'soundpad', do: 'play', title: '' }),
+  steam: () => ({ type: 'steam', account: '' }),
+  discord: () => ({ type: 'discord', do: 'join', channel: '' }),
+};
+const SOUNDPAD_DO = [['play', 'Bir ses çal'], ['stop', 'Çalan sesi durdur'], ['pause', 'Duraklat / devam ettir'], ['random', 'Rastgele bir ses çal']];
+const SOUNDPAD_TO = [['both', 'Hoparlör ve mikrofon (herkes duysun)'], ['speakers', 'Sadece hoparlör (sadece ben duyayım)'], ['mic', 'Sadece mikrofon (sadece karşı taraf duysun)']];
+const DISCORD_DO = [['join', 'Ses kanalına gir'], ['leave', 'Ses kanalından çık'], ['mute', 'Mikrofonu sustur'], ['deaf', 'Sağırlaştır (kimseyi duyma)']];
+const DISCORD_STATE = {
+  mute: [['toggle', 'Her basışta değiştir (sustur / aç)'], ['on', 'Sustur'], ['off', 'Susturmayı kaldır']],
+  deaf: [['toggle', 'Her basışta değiştir'], ['on', 'Sağırlaştır'], ['off', 'Sağırlaştırmayı kaldır']],
 };
 const MEDIA_LABELS = {
   playpause: '⏯️ Oynat / Duraklat', next: '⏭️ Sonraki parça', prev: '⏮️ Önceki parça', stop: '⏹️ Durdur',
@@ -126,6 +139,31 @@ const LIBRARY = [
     { icon: '⏺️', name: 'Kayıt başlat / durdur', make: () => btn('Kayıt', '⏺️', { type: 'obs', request: 'ToggleRecord' }, { color: '#9b2c2c' }) },
     { icon: '📡', name: 'Yayın başlat / durdur', make: () => btn('Yayın', '📡', { type: 'obs', request: 'ToggleStream' }, { color: '#8e4ec6' }) },
     { icon: '🎙️', name: 'Mikrofonu sustur / aç', make: () => btn('OBS Mikrofon', '🎙️', { type: 'obs', request: 'ToggleInputMute', data: { inputName: 'Mic/Aux' } }) },
+  ]],
+  ['Discord', [
+    { icon: '🔈', name: 'Ses kanalına gir', desc: 'Seçtiğin kanala tek dokunuşla', make: () => btn('Ses kanalı', '🔈', { type: 'discord', do: 'join', channel: '' }, { color: '#5865F2' }), then: 'pickChannel' },
+    { icon: '📴', name: 'Ses kanalından çık', make: () => btn('Kanaldan çık', '📴', { type: 'discord', do: 'leave' }, { color: '#9b2c2c' }) },
+    {
+      icon: '🎙️', name: 'Mikrofonu sustur / aç', desc: 'Açık mı kapalı mı butonda görünür',
+      make: () => btn('Mikrofon açık', '🎙️', { type: 'discord', do: 'mute', state: 'on' }, { color: '#5865F2', toggle: { label: 'Mikrofon kapalı', icon: '🔇', color: '#9b2c2c', action: { type: 'discord', do: 'mute', state: 'off' } } }),
+    },
+    {
+      icon: '🎧', name: 'Sağırlaştır / aç', desc: 'Kimseyi duymazsın, seni de duymazlar',
+      make: () => btn('Kulaklık açık', '🎧', { type: 'discord', do: 'deaf', state: 'on' }, { color: '#5865F2', toggle: { label: 'Sağırlaştırıldı', icon: '🔕', color: '#9b2c2c', action: { type: 'discord', do: 'deaf', state: 'off' } } }),
+    },
+  ]],
+  ['Soundpad', [
+    { icon: '🔊', name: 'Ses çal', desc: 'Soundpad listesinden seç', make: () => btn('Ses', '🔊', DEFAULT_ACTION.soundpad(), { color: '#c4302b' }), then: 'pickSound' },
+    { icon: '⏹️', name: 'Sesi durdur', make: () => btn('Sesi durdur', '⏹️', { type: 'soundpad', do: 'stop' }, { color: '#4a5568' }) },
+    { icon: '⏯️', name: 'Duraklat / devam', make: () => btn('Duraklat', '⏯️', { type: 'soundpad', do: 'pause' }, { color: '#4a5568' }) },
+    { icon: '🎲', name: 'Rastgele ses', make: () => btn('Rastgele', '🎲', { type: 'soundpad', do: 'random' }, { color: '#c4302b' }) },
+  ]],
+  ['Steam', [
+    { icon: '👤', name: 'Hesaba geç', desc: 'Steam bu hesapla yeniden açılır', make: () => btn('Steam hesabı', '👤', DEFAULT_ACTION.steam(), { color: '#2a475e' }), then: 'pickSteam' },
+    { icon: '🎮', name: 'Kütüphane', make: () => btn('Kütüphane', '🎮', { type: 'open', target: 'steam://open/games' }, { color: '#2a475e' }) },
+    { icon: '👥', name: 'Arkadaşlar', make: () => btn('Arkadaşlar', '👥', { type: 'open', target: 'steam://open/friends' }, { color: '#2a475e' }) },
+    { icon: '🛒', name: 'Mağaza', make: () => btn('Steam Mağaza', '🛒', { type: 'open', target: 'steam://store' }, { color: '#2a475e' }) },
+    { icon: '📺', name: 'Big Picture', make: () => btn('Big Picture', '📺', { type: 'open', target: 'steam://open/bigpicture' }, { color: '#2a475e' }) },
   ]],
 ];
 
@@ -1289,6 +1327,10 @@ function runThen(then) {
   else if (then === 'text') focus('#f-text');
   else if (then === 'cmd') focus('#f-cmd');
   else if (then === 'scene') focus('#f-scene');
+  else if (then === 'pickSound' || then === 'pickSteam' || then === 'pickChannel') {
+    const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel' }[then]);
+    if (b) b.click();
+  }
 }
 
 function moveButton(from, to) {
@@ -1677,7 +1719,10 @@ function renderAction(wrap, a, opts = {}) {
   const body = h('div', { class: 'fields' });
   wrap.replaceChildren(opts.step ? typeSelect : field('Basınca ne yapsın?', typeSelect), body);
   if (opts.step) typeSelect.style.cssText = 'width: 100%; margin-bottom: 8px';
-  const builders = { open: openFields, keys: keysFields, media: mediaFields, text: textFields, cmd: cmdFields, macro: macroFields, page: pageFields, obs: obsFields, wait: waitFields };
+  const builders = {
+    open: openFields, keys: keysFields, media: mediaFields, text: textFields, cmd: cmdFields, macro: macroFields, page: pageFields,
+    obs: obsFields, wait: waitFields, soundpad: soundpadFields, steam: steamFields, discord: discordFields,
+  };
   const build = builders[a.type];
   if (build) build(body, a, Object.assign({}, opts, { rerender }));
   else body.append(hint(`Tanınmayan bir eylem türü: "${a.type}". Türü yukarıdan değiştirebilirsin.`));
@@ -1910,6 +1955,174 @@ function macroFields(body, a, opts) {
     hint('Adımlar yukarıdan aşağı sırayla çalışır.'));
 }
 
+// ---------- Soundpad, Steam, Discord ----------
+
+const isNewLabel = (b, ...names) => b && (!b.label || b.label === 'Yeni buton' || names.includes(b.label));
+const fileName = (p) => String(p || '').split(/[\\/]/).pop();
+// after a pick: the button's own action redraws the whole inspector (label may change), a macro step only itself
+const afterPick = (opts) => () => { if (opts.button) renderInspector(); else opts.rerender(); renderGrid(); };
+
+function soundpadFields(body, a, opts) {
+  const what = a.do || 'play';
+  body.append(field('Soundpad\'de ne yapılsın?', select(SOUNDPAD_DO, what, (v) => edit(() => {
+    resetAction(a, 'soundpad');
+    a.do = v;
+    if (v !== 'play') delete a.title;
+  }, { after: opts.rerender }))));
+  if (what === 'play') {
+    const b = opts.button;
+    const pick = () => pickSound((s) => edit(() => {
+      a.title = s.title;
+      a.file = s.file;
+      delete a.index;
+      if (isNewLabel(b, 'Ses')) b.label = s.title || fileName(s.file);
+    }, { after: afterPick(opts) }));
+    body.append(
+      field('Hangi ses?', row(
+        h('input', {
+          id: rootId(opts, 'f-sound'), value: a.title || '', placeholder: 'Soundpad\'deki adı', style: 'flex:1',
+          // a typed name: the file of an earlier pick would win over it, so it goes
+          oninput: (e) => edit(() => { a.title = e.target.value; delete a.file; delete a.index; }, { coalesce: true, after: renderGrid }),
+        }),
+        h('button', { id: rootId(opts, 'pick-sound'), text: '🔊 Listeden seç', onclick: pick })),
+      a.file ? hint('Dosya: ' + fileName(a.file)) : null,
+      hint('Ses adıyla bulunur; Soundpad\'deki listede yeri değişse de doğru ses çalar.')),
+      field('Kim duysun?', select(SOUNDPAD_TO, a.to || 'both', (v) => setter(a, 'to')(v === 'both' ? undefined : v))));
+  }
+  body.append(hint('Soundpad bilgisayarda açık olmalı.'));
+}
+
+async function pickSound(onPick) {
+  const { body, close } = openModal('🔊 Soundpad sesi seç');
+  const search = h('input', { class: 'search', placeholder: 'Ara…' });
+  const list = h('div', { class: 'app-list' }, h('div', { class: 'pad hint', text: 'Soundpad\'deki sesler yükleniyor…' }));
+  body.append(search, list);
+  search.focus();
+  const r = await api('GET', '/api/editor/soundpad/sounds');
+  if (!r.ok) { list.replaceChildren(h('div', { class: 'pad err', text: r.error || 'Liste alınamadı' })); return; }
+  const sounds = r.sounds || [];
+  let shown = [];
+  const choose = (s) => { close(); onPick(s); };
+  const listen = async (s, el) => {
+    el.disabled = true;
+    const t = await api('POST', '/api/editor/test', { action: { type: 'soundpad', do: 'play', index: s.index, to: 'speakers' } });
+    el.disabled = false;
+    if (!t.ok) toast(t.error || 'Çalınamadı', true);
+  };
+  const draw = () => {
+    const q = search.value.trim().toLocaleLowerCase('tr');
+    shown = sounds.filter((s) => (s.title + ' ' + s.artist + ' ' + fileName(s.file)).toLocaleLowerCase('tr').includes(q)).slice(0, 400);
+    list.replaceChildren(...shown.map((s) => {
+      const play = h('button', { class: 'ghost icon', text: '▶', title: 'Sadece sen duy (hoparlörden dinle)', onclick: (e) => { e.stopPropagation(); listen(s, play); } });
+      return h('div', { class: 'app sound', onclick: () => choose(s) },
+        play,
+        h('span', { class: 'app-name grow', text: s.title || fileName(s.file) }),
+        h('span', { class: 'app-id', text: s.duration || '' }));
+    }));
+    if (!shown.length) list.append(h('div', { class: 'pad hint', text: sounds.length ? 'Bulunamadı' : 'Soundpad\'de hiç ses yok' }));
+  };
+  search.addEventListener('input', draw);
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter' && shown[0]) choose(shown[0]); });
+  draw();
+}
+
+function steamFields(body, a, opts) {
+  const b = opts.button;
+  const pick = () => pickSteam((acc) => edit(() => {
+    a.account = acc.account;
+    a.name = acc.name;
+    if (isNewLabel(b, 'Steam hesabı')) b.label = acc.name || acc.account;
+  }, { after: afterPick(opts) }));
+  const shown = a.account ? (a.name && a.name !== a.account ? `${a.name} (${a.account})` : a.account) : '';
+  body.append(
+    field('Hangi hesaba geçilsin?', row(
+      shown ? h('span', { class: 'app-chip', text: '👤 ' + shown }) : h('span', { class: 'hint', text: 'Seçilmedi' }),
+      h('button', { id: rootId(opts, 'pick-steam'), text: a.account ? 'Değiştir' : '👤 Hesap seç', onclick: pick }))),
+    hint('Basınca Steam kapanır ve bu hesapla yeniden açılır (birkaç saniye sürer, açık oyun varsa o da kapanır).'),
+    hint('Hesap bu bilgisayarda Steam\'e daha önce "Beni hatırla" ile girmiş olmalı. Şifren okunmaz ve saklanmaz: Steam\'in kendi hatırladığı hesaplar kullanılır.'));
+}
+
+async function pickSteam(onPick) {
+  const { body, close } = openModal('👤 Steam hesabı seç');
+  const list = h('div', { class: 'app-list' }, h('div', { class: 'pad hint', text: 'Steam hesapları okunuyor…' }));
+  body.append(list);
+  const r = await api('GET', '/api/editor/steam/accounts');
+  if (!r.ok) { list.replaceChildren(h('div', { class: 'pad err', text: r.error || 'Hesaplar okunamadı' })); return; }
+  const accounts = r.accounts || [];
+  list.replaceChildren(...accounts.map((acc) => h('button', { class: 'app', onclick: () => { close(); onPick(acc); } },
+    h('span', { class: 'app-name', text: acc.name + (acc.current ? '  · şu an açık' : '') }),
+    h('span', { class: 'app-id', text: acc.account + (acc.remember ? '' : ' · şifre sorabilir') }))));
+  if (!accounts.length) list.append(h('div', { class: 'pad hint', text: 'Steam\'de hatırlanan hesap yok. Steam\'e "Beni hatırla" ile bir kez giriş yap.' }));
+  body.append(hint('Listede olmayan bir hesap için Steam\'de "Hesap değiştir" → "Hesap ekle" ile bir kez "Beni hatırla" işaretli giriş yap.'));
+}
+
+function discordFields(body, a, opts) {
+  const what = a.do || 'join';
+  body.append(field('Discord\'da ne yapılsın?', select(DISCORD_DO, what, (v) => edit(() => {
+    resetAction(a, 'discord');
+    a.do = v;
+    if (v !== 'join') delete a.channel;
+  }, { after: opts.rerender }))));
+  if (what === 'join') {
+    const b = opts.button;
+    const pick = () => pickChannel((c) => edit(() => {
+      Object.assign(a, { channel: c.channel, guild: c.guild, guildName: c.guildName, channelName: c.channelName });
+      if (isNewLabel(b, 'Ses kanalı')) b.label = c.channelName;
+    }, { after: afterPick(opts) }));
+    const name = a.channelName ? (a.guildName ? a.guildName + ' › ' : '') + a.channelName : '';
+    body.append(field('Hangi ses kanalı?', row(
+      name ? h('span', { class: 'app-chip', text: '🔈 ' + name }) : h('span', { class: 'hint', text: a.channel ? 'Kanal ID: ' + a.channel : 'Seçilmedi' }),
+      h('button', { id: rootId(opts, 'pick-channel'), text: a.channel ? 'Değiştir' : '🔈 Kanal seç', onclick: pick }))),
+    hint('Başka bir ses kanalındaysan oradan çıkıp buna geçer.'));
+  } else if (what === 'mute' || what === 'deaf') {
+    body.append(field('Nasıl?', select(DISCORD_STATE[what], a.state || 'toggle', (v) => setter(a, 'state')(v === 'toggle' ? undefined : v))),
+      hint('Açık / kapalı (iki durumlu) bir butonda 1. durumu "Sustur", 2. durumu "Susturmayı kaldır" yaparsan buton her zaman doğru durumu gösterir.'));
+  }
+  const status = h('p', { class: 'hint', text: 'Discord bağlantısı kontrol ediliyor…' });
+  body.append(status);
+  api('GET', '/api/editor/settings').then((r) => {
+    const d = r.discord || {};
+    if (d.connected) {
+      status.className = 'hint';
+      status.textContent = `Discord bağlı${d.user && d.user.name ? ': ' + d.user.name : ''} ✓ (Discord uygulaması açık olmalı)`;
+      return;
+    }
+    status.replaceWith(h('div', { class: 'callout' },
+      h('p', { text: 'Discord butonları için Control Deck\'i bir kez Discord\'a bağlaman gerekiyor (2 dakikalık kurulum).' }),
+      h('button', { class: 'primary', text: '⚙️ Discord\'u bağla', onclick: () => openSettings('discord') })));
+  });
+}
+
+async function pickChannel(onPick) {
+  const { body, close } = openModal('🔈 Discord ses kanalı seç');
+  const list = h('div', { class: 'app-list' });
+  const head = h('div', { class: 'row', style: 'margin-bottom:8px' });
+  body.append(head, list);
+  const fail = (r) => {
+    list.replaceChildren(h('div', { class: 'pad err', text: r.error || 'Discord\'dan alınamadı' }));
+    if (/bağlı değil|Ayarlar/.test(r.error || '')) list.append(h('button', { class: 'primary', text: '⚙️ Discord\'u bağla', onclick: () => { close(); openSettings('discord'); } }));
+  };
+  const showGuilds = async () => {
+    head.replaceChildren(h('span', { class: 'hint', text: 'Sunucu seç' }));
+    list.replaceChildren(h('div', { class: 'pad hint', text: 'Sunucuların yükleniyor…' }));
+    const r = await api('GET', '/api/editor/discord/guilds');
+    if (!r.ok) { fail(r); return; }
+    list.replaceChildren(...r.guilds.map((g) => h('button', { class: 'app', onclick: () => showChannels(g) }, h('span', { class: 'app-name', text: g.name }), h('span', { class: 'app-id', text: '›' }))));
+    if (!r.guilds.length) list.append(h('div', { class: 'pad hint', text: 'Hiç sunucu yok' }));
+  };
+  const showChannels = async (g) => {
+    head.replaceChildren(h('button', { class: 'ghost', text: '‹ Sunucular', onclick: showGuilds }), h('b', { text: g.name }));
+    list.replaceChildren(h('div', { class: 'pad hint', text: 'Ses kanalları yükleniyor…' }));
+    const r = await api('GET', '/api/editor/discord/channels?guild=' + encodeURIComponent(g.id));
+    if (!r.ok) { fail(r); return; }
+    list.replaceChildren(...r.channels.map((c) => h('button', {
+      class: 'app', onclick: () => { close(); onPick({ channel: c.id, channelName: c.name, guild: g.id, guildName: g.name }); },
+    }, h('span', { class: 'app-name', text: '🔈 ' + c.name }))));
+    if (!r.channels.length) list.append(h('div', { class: 'pad hint', text: 'Bu sunucuda ses kanalı yok' }));
+  };
+  showGuilds();
+}
+
 // keys and text go to whichever window is in front, so testing them waits a moment for you to switch windows
 function needsFocus(a) {
   if (!a) return false;
@@ -2054,7 +2267,7 @@ async function checkNetwork(box) {
 
 const section = (title, ...content) => h('div', { class: 'set-sec' }, h('h3', { text: title }), ...content);
 
-async function openSettings() {
+async function openSettings(focusOn) {
   const { body, close } = openModal('⚙️ Ayarlar');
   body.append(hint('Yükleniyor…'));
   if (window.deckApp) S.app = await window.deckApp.info().catch(() => S.app);
@@ -2140,6 +2353,54 @@ async function openSettings() {
       })),
     hint('OBS\'te Araçlar → WebSocket Sunucu Ayarları → "WebSocket sunucusunu etkinleştir". Şifreyi "Bağlantı bilgilerini göster"den kopyala.'));
 
+  // Discord (joining voice channels, mute): the user's own Discord application
+  const dc = r.discord || {};
+  const dcId = h('input', { class: 'mono', value: dc.clientId, placeholder: '123456789012345678', inputMode: 'numeric', style: 'width:100%' });
+  const secretHint = 'kayıtlı (değiştirmek için yenisini yapıştır)';
+  const dcSecret = h('input', { type: 'password', placeholder: dc.hasSecret ? secretHint : 'Client Secret', style: 'width:100%', autocomplete: 'off' });
+  const dcStatus = h('div', { style: 'margin-top:8px' });
+  const dcConnect = h('button', { class: 'primary' });
+  const dcForget = h('button', { class: 'ghost', text: 'Bağlantıyı kaldır' });
+  const drawDiscord = (d) => {
+    dcConnect.textContent = d.connected ? '🔌 Yeniden bağlan' : '🔌 Bağlan';
+    dcForget.hidden = !d.connected;
+    dcStatus.replaceChildren(d.connected
+      ? h('div', { class: 'good', text: `✓ Bağlı${d.user && d.user.name ? ': ' + d.user.name : ''}` })
+      : h('div', { class: 'hint', text: 'Bağlı değil' }));
+  };
+  dcConnect.onclick = async () => {
+    dcConnect.disabled = true;
+    dcConnect.textContent = `Discord'da açılan pencerede "Yetkilendir"e bas…`;
+    const res = await api('POST', '/api/editor/discord/connect', { clientId: dcId.value.trim(), clientSecret: dcSecret.value.trim() });
+    dcConnect.disabled = false;
+    drawDiscord(res.discord || dc);
+    if (res.ok) {
+      dcSecret.value = '';
+      dcSecret.placeholder = secretHint;
+      toast('Discord bağlandı ✓');
+    } else toast(res.error || 'Bağlanılamadı', true);
+  };
+  dcForget.onclick = async () => {
+    const res = await api('POST', '/api/editor/discord/disconnect');
+    drawDiscord(res.discord || {});
+    toast('Discord bağlantısı kaldırıldı');
+  };
+  drawDiscord(dc);
+  const dcSec = section('Discord',
+    hint('Ses kanalına girme, mikrofonu susturma ve sağırlaştırma butonları için bir kez kurulur. Discord bu komutlara sadece senin oluşturduğun bir uygulama üzerinden izin veriyor:'),
+    h('ol', { class: 'steps-list' },
+      h('li', null, h('a', { href: 'https://discord.com/developers/applications', target: '_blank', text: 'discord.com/developers/applications' }),
+        ' → "New Application". Adı "Control Deck" olabilir; Team seçme, kişisel olsun.'),
+      h('li', { text: `Soldan "OAuth2": Client ID'yi kopyala; "Reset Secret" ile Client Secret'ı al.` }),
+      h('li', { text: 'Aynı sayfada Redirects → "Add Redirect" → http://localhost yaz, "Save Changes".' }),
+      h('li', { text: `İkisini aşağıya yapıştır, Bağlan'a bas ve Discord'da açılan pencerede "Yetkilendir"e bas.` })),
+    // lang=en: an uppercase "Client" in Turkish would turn into "CLİENT"
+    field(null, h('label', { class: 'flabel', lang: 'en', text: 'Client ID' }), dcId),
+    field(null, h('label', { class: 'flabel', lang: 'en', text: 'Client Secret' }), dcSecret),
+    row(dcConnect, dcForget),
+    dcStatus,
+    hint('Secret ve Discord izni sadece bu bilgisayarda (ayarlar.json) durur; telefona gönderilmez. Butonların çalışması için Discord uygulaması açık olmalı.'));
+
   // backups and files
   const backupList = h('ul', { class: 'backup-list' }, h('li', { class: 'hint', text: 'Yükleniyor…' }));
   api('GET', '/api/editor/backups').then((res) => {
@@ -2166,7 +2427,11 @@ async function openSettings() {
       h('label', { class: 'upload', title: 'Dışa aktarılmış bir dosyayı yükle' }, '⬆ İçe aktar', importInput),
       h('button', { class: 'ghost', text: '📂 Veri klasörü', title: S.info.dataDir || '', onclick: openDataFolder })));
 
-  body.replaceChildren(appSec, pinSec, obsSec, filesSec);
+  body.replaceChildren(appSec, pinSec, obsSec, dcSec, filesSec);
+  if (focusOn === 'discord') {
+    dcSec.scrollIntoView({ block: 'start' });
+    (dc.clientId ? dcConnect : dcId).focus();
+  }
 }
 
 function exportFile() {

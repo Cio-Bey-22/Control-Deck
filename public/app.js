@@ -36,7 +36,7 @@
 
   // ---------- server ----------
 
-  function api(method, url, body) {
+  function api(method, url, body, ms) {
     var headers = { 'Accept': 'application/json' };
     if (state.token) headers['X-Deck-Token'] = state.token;
     if (body) headers['Content-Type'] = 'application/json';
@@ -47,7 +47,7 @@
       credentials: 'same-origin'
     });
     var timeout = new Promise(function (resolve, reject) {
-      setTimeout(function () { reject(new Error('timeout')); }, 8000);
+      setTimeout(function () { reject(new Error('timeout')); }, ms || 8000);
     });
     return Promise.race([request, timeout]).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
@@ -511,7 +511,8 @@
     el.classList.add('busy');
     var cfg = state.config;
     var pageIndex = state.page;
-    api('POST', '/api/press', { v: cfg.v, page: pageIndex, index: index }).then(function (r) {
+    // a press may take a while (a Steam account switch restarts Steam): wait longer than for other requests
+    api('POST', '/api/press', { v: cfg.v, page: pageIndex, index: index }, 45000).then(function (r) {
       el.classList.remove('busy');
       if (r.status === 401) { showLogin(); return; }
       if (r.status === 409) { toast('Butonlar değişmiş, tekrar bas'); loadConfig(); return; }
