@@ -31,6 +31,9 @@ Hemen bakmak için: **Ayarlar → Uygulama → Güncellemeleri denetle** ya da t
 
 Butonların, PIN'in ve resimlerin güncellemede **silinmez**; uygulama klasöründe değil, veri klasöründe dururlar (aşağıda).
 
+Telefon ve tabletlerdeki panel de kendini günceller: bilgisayardaki uygulama yeni sürüme geçince panel bir sonraki bağlantıda sayfayı kendiliğinden yeniler.
+Bunun için ana ekrandaki uygulamayı kapatıp açmak gerekmez (1.3.0 ve sonrası; 1.2.0'dan yükseltirken panel bir kez elle yenilenmeli).
+
 ## 2. Telefon ya da tablet bağlama
 
 Uygulamada **📱 Cihaz bağla**'ya tıkla. Adres, PIN ve bir QR kodu görünür.
@@ -53,6 +56,16 @@ Aynı pencere ağ ayarlarını da denetler. Ağ profili **Genel** ise cihazlar b
 Cihazı şarjda tutmak iyi olur. Telefonda üst çubuk, alt sekmeler ve butonlar arası boşluk kendiliğinden incelir.
 
 Panelde: sayfalar arasında **sola/sağa kaydır** ya da alttaki sekmelere dokun. Sol üstteki nokta yeşilse bağlantı var.
+
+Düzenleyicide soldaki **Tablet ve telefon** bölümü, panele dokunulmadığında ne olacağını seçer (bütün cihazlar için geçerli):
+
+- **🌙 Gece ekranı:** seçtiğin saatlerde (örneğin 23:00–07:00) 15 saniye dokunulmazsa butonlar kaybolur, siyah ekranda büyük bir saat kalır.
+  Saatin rengi (sıcak, beyaz, kırmızı) ve parlaklığı seçilir. Saat dakikada bir birkaç piksel kayar, ekranda iz bırakmaz.
+- **Dokunulmazsa ilk sayfaya dön:** 30 saniye ile 10 dakika arası. Bir sayfada kalınsın istiyorsan o sayfada **📌 Bu sayfada kal**'ı işaretle.
+- **Dokunulmazsa ekranı karart:** ekran tamamen siyaha döner. Web sayfası cihazın gerçek parlaklığını değiştiremez; ekranın hiç kapanmaması için cihazın kendi ayarı gerekir (aşağıdaki tablo).
+- **Bilgisayar kapalıyken saat göster:** bilgisayar kapalıysa ya da uykudaysa panel saati gösterir ve bağlantıyı bekler; bilgisayar açılınca butonlar kendiliğinden geri gelir.
+
+Gece, karartma ya da saat ekranındayken ilk dokunuş sadece paneli uyandırır, altındaki butona basmaz.
 
 ## 3. Butonları tasarlama
 
@@ -84,6 +97,20 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **Canlı kutucuklar:**
   - **Şu an çalan** (Medya ve ses bölümünde): Spotify, YouTube ya da başka bir oynatıcıda çalan şarkının adı, sanatçısı ve kapağı. Basınca oynatır / duraklatır.
   - **Ses kanalındakiler** (Discord bölümünde): girdiğin ses kanalındakiler. Konuşanın resmi yeşil yanar, susturulanlar 🔇 ile görünür. Discord kurulumu ister.
+- **Ses kutucukları** (Ses aygıtları ve program sesi bölümünde). Parmakla kaydırılır, dokunulur:
+  - **🎚️ Ses mikseri:** ana ses ve o an ses çıkaran her program için bir ses çubuğu ve sessiz düğmesi. En az 2×2 kare önerilir.
+  - **🔊 Ses çubuğu:** tek bir ses. Ana ses, bir program (Spotify, Discord, oyun) ya da belirli bir ses çıkışı seçilir. Kutucuğun tamamı çubuktur: kare ya da uzun kutucuk aşağıdan yukarı, geniş kutucuk soldan sağa dolar.
+  - **🎙️ Mikrofon:** büyük düğme susturur. Bir program mikrofonu kullanırken konuşunca yeşil ışık yanar; 2 kare ve daha büyükte mikrofon seviyesi çubuğu da çıkar.
+  - **🎧 Ses aygıtları kartı:** hoparlörler / kulaklıklar (istersen mikrofonlar da). Dokunduğun aygıt kullanılmaya başlar; kullanılan yeşil çerçeveli görünür.
+- **Bas-konuş:** butona basılı tuttuğun sürece mikrofon açık, bırakınca önceki hâline döner. Bağlantı koparsa mikrofon 3 saniye içinde kendiliğinden geri kapanır; en uzun 1 dakika açık kalır.
+- **🚨 Acil sessiz:** bütün hoparlörleri ve mikrofonları bir seferde susturur. Tekrar basınca sadece önceden açık olanlar açılır.
+- **🎛️ Ses profilleri:** sesi istediğin gibi ayarla (hangi kulaklık, hangi mikrofon, ses seviyeleri, programların sesi), **Ayarlar → Ses profilleri**'nde bir adla kaydet (Oyun, Film, Toplantı…).
+  **Ses profili** butonu hepsini tek dokunuşla geri getirir. Kapalı programlar atlanır.
+- **Güç ve kilit** (Sistem bölümünde): **Kilitle**, **Ekranları kapat** (fare ya da bir tuşla açılır), **Uyku**, **Hazırda beklet**, **Yeniden başlat**, **Kapat**.
+  Uyku, hazırda bekletme, yeniden başlatma ve kapatma kütüphaneden **basılı tutarak** çalışır şekilde gelir. **▶ Dene** bunlarda önce onay sorar.
+- **Uzun basma:** bir butona **⚡ Eylem → Uzun basınca** bölümünden ikinci bir eylem verilir. Dokununca asıl eylem, yarım saniye basılı tutunca öteki çalışır (örneğin dokununca müzik duraklat, basılı tutunca sonraki şarkı).
+  Panelde butonun köşesinde **•••** görünür. "Basılı tutulsun" seçeneğiyle birlikte kullanılamaz.
+- **Oyun modu:** bazı oyunlar (çoğunlukla DirectInput kullananlar) normal gönderilen tuşları görmez. **Kısayol tuşu** eyleminde **🎮 Oyun modu**'nu işaretle; tuşlar donanım koduyla gider. Kütüphanedeki **Oyun tuşu** bu ayarla gelir.
 - **▶ Dene:** butonu çalıştırır. Tuş ve yazı eylemlerinde 3 sn bekler; o sürede hedef pencereye geç.
 - **Sayfalar:** **+ Sayfa** alttaki sekmelere yeni sayfa ekler. **+ Klasör** sekmelerde görünmeyen, bir butonla açılan alt sayfa yapar; panelde sol üstte **‹ Geri** çıkar.
 - **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. Telefon ya da tablet dikey tutulunca satır ve sütun yer değiştirir
@@ -99,6 +126,7 @@ Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
 |---|---|
 | Uygulama | Sürüm, Windows ile başlat, güncellemeler |
 | Telefon ve tablet bağlantısı | PIN (4–8 rakam; değişince bağlı cihazlar yeni PIN'i sorar), port (değişince uygulama yeniden başlar) |
+| Ses profilleri | Şu anki ses ayarlarını bir adla kaydet; uygula, güncelle, sil |
 | OBS Studio | WebSocket adresi ve şifresi, **Bağlantıyı dene** |
 | Discord | Discord butonları için Client ID ve Client Secret, **Bağlan** |
 | Yedekler ve dosyalar | Günlük yedekler (son 14 gün) ve geri yükleme, butonları dışa / içe aktarma, veri klasörünü açma |
@@ -129,7 +157,7 @@ Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü
 | Dosya | Ne işe yarar |
 |---|---|
 | `butonlar.json` | Sayfalar ve butonlar |
-| `ayarlar.json` | PIN, port, OBS şifresi, Discord Client Secret ve izni. **Kimseyle paylaşma** |
+| `ayarlar.json` | PIN, port, OBS şifresi, Discord Client Secret ve izni, ses profilleri. **Kimseyle paylaşma** |
 | `icons/` | Yüklediğin resimler ve uygulama simgeleri |
 | `yedekler/` | Her günün ilk değişikliğinden önceki hâli |
 | `deck.log` | Kayıtlar |
@@ -164,8 +192,11 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 
 - `grid`: yatay ekranda kaç sütun × kaç satır. Dikey tutunca otomatik çevrilir (5×3 → 3×5).
 - `style`: hepsi isteğe bağlı. `radius` köşe (0–50), `gap` boşluk (0–40), `bar` üst çubuk, `tabs` alt sekmeler.
+- `panel`: isteğe bağlı, dokunulmayan panel için. `"night": { "on": true, "from": "23:00", "to": "07:00", "clock": "warm", "bright": 60 }` gece ekranı
+  (`clock`: `warm`, `white`, `red`; `bright`: 10–100), `"idleHome": 60` saniye sonra ilk sayfaya dön, `"idleDim": 5` dakika sonra karart, `"offlineClock": false` bilgisayar kapalıyken saati gösterme.
 - Butonlar soldan sağa, yukarıdan aşağı sıralanır. `null` boş bir kare bırakır.
 - `"hidden": true` olan sayfa bir klasördür: sekmelerde görünmez, `page` eylemiyle açılır.
+- `"stay": true` olan sayfada dokunulmasa da ilk sayfaya dönülmez.
 - **JSON'da `\` iki kez yazılır:** `"C:\\Program Files\\..."`.
 
 #### Buton alanları
@@ -181,7 +212,8 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `fill` | `true` ise resim butonun tamamını kaplar |
 | `confirm` | `true` ise butona **basılı tutmak** gerekir (kapatma gibi tehlikeli işler için) |
 | `span` | Kaç kare kaplasın: `{ "w": 2, "h": 2 }` (genişlik, yükseklik). Kapladığı kareler `null` kalmalı; dolu kareye denk gelirse sığdığı kadar küçülür |
-| `widget` | Kutucuk: `"cpu"`, `"ram"`, `"gpu"`, `"disk"`, `"net"`, `"clock"`, `"media"` (şu an çalan), `"voice"` (Discord ses kanalındakiler). `action` isteğe bağlıdır. Diskte `"drive": "D:"` hangi sürücü olduğunu seçer |
+| `widget` | Kutucuk: `"cpu"`, `"ram"`, `"gpu"`, `"disk"`, `"net"`, `"clock"`, `"media"` (şu an çalan), `"voice"` (Discord ses kanalındakiler). `action` isteğe bağlıdır. Diskte `"drive": "D:"` hangi sürücü olduğunu seçer.<br>Ses kutucukları (`action` almaz): `"mixer"`, `"mic"`, `"devices"` (`"show"`: `output`, `input`, `both`), `"volume"` (`"target"`: `master`, `app` + `"app": "spotify"`, `device` + `"device": "Realtek"`) |
+| `longPress` | Yarım saniye basılı tutunca çalışan ikinci eylem (`action` ile aynı biçim). `confirm` ile birlikte olamaz |
 | `toggle` | İki durumlu buton: 2. durumun `label`, `icon`, `color`, `textColor` alanları ve isteğe bağlı `action`. Boş bırakılan alan 1. durumdakini kullanır |
 | `action` | Ne yapacağı (aşağıda) |
 
@@ -190,7 +222,7 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `type` | Örnek | Açıklama |
 |---|---|---|
 | `open` | `{ "type": "open", "target": "C:\\...\\program.exe", "args": "--x" }` | Program, dosya, klasör, kısayol (.lnk), web adresi ya da `steam://`, `ms-settings:` gibi adresler açar. `%LOCALAPPDATA%` gibi değişkenler çalışır. `"hidden": true` pencereyi gizler |
-| `keys` | `{ "type": "keys", "keys": "ctrl+shift+m" }` | Tuş kombinasyonu. `"repeat": 3` üç kez basar, `"hold": 100` tuşları 100 ms basılı tutar (bazı oyunlar için) |
+| `keys` | `{ "type": "keys", "keys": "ctrl+shift+m" }` | Tuş kombinasyonu. `"repeat": 3` üç kez basar, `"hold": 100` tuşları 100 ms basılı tutar, `"scan": true` tuşları donanım koduyla gönderir (oyun modu; bazı oyunlar için) |
 | `media` | `{ "type": "media", "key": "playpause" }` | `playpause`, `next`, `prev`, `stop`, `volup`, `voldown`, `mute`. Ses tuşları her basışta %2 değiştirir; `"repeat": 5` = %10 |
 | `text` | `{ "type": "text", "text": "gg wp", "enter": true }` | Yazı yazar (Türkçe karakter ve emoji olur). `enter: true` sonunda Enter'a basar |
 | `cmd` | `{ "type": "cmd", "command": "shutdown /a" }` | Komut istemi komutu çalıştırır (pencere gizli) |
@@ -201,7 +233,8 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `discord` | `{ "type": "discord", "do": "join", "channel": "123456789012345678" }` | `do`: `join` (ses kanalına gir, `channel` = kanal kimliği), `leave`, `mute`, `deaf`. `mute` ve `deaf` için `"state"`: `toggle` (varsayılan), `on`, `off` |
 | `soundpad` | `{ "type": "soundpad", "title": "Alkış", "to": "mic" }` | `do`: `play` (varsayılan), `stop`, `pause`, `random`. Ses `title` (Soundpad'deki adı), `file` ya da `index` ile bulunur. `to`: `both` (varsayılan), `speakers`, `mic` |
 | `steam` | `{ "type": "steam", "account": "giris_adi" }` | Steam'i kapatıp bu hesapla (Steam giriş adı) yeniden açar |
-| `audio` | `{ "type": "audio", "do": "app", "app": "spotify", "step": -10 }` | `do`: `mic` (`"state"`: `toggle`, `on` = sustur, `off`), `output` / `input` (`"device"`: aygıtın adı ya da bir kısmı; `"device2"` de verilirse her basışta ikisi arasında geçer), `app` (`"app"`: programın dosya adı; `"step"`: -100…100 ya da `"mute"`: `toggle`, `on`, `off`) |
+| `audio` | `{ "type": "audio", "do": "app", "app": "spotify", "step": -10 }` | `do`: `mic` (`"state"`: `toggle`, `on` = sustur, `off`), `output` / `input` (`"device"`: aygıtın adı ya da bir kısmı; `"device2"` de verilirse her basışta ikisi arasında geçer), `app` (`"app"`: programın dosya adı; `"step"`: -100…100 ya da `"mute"`: `toggle`, `on`, `off`), `ptt` (bas-konuş; sadece butonun kendi eylemi olabilir, iki durumlu ya da makro içinde olamaz), `panic` / `unpanic` (acil sessiz / geri al), `profile` (`"name"`: ses profilinin adı) |
+| `system` | `{ "type": "system", "do": "lock" }` | `do`: `lock` (kilitle), `screenoff` (ekranları kapat), `sleep` (uyku), `hibernate` (hazırda beklet), `restart` (yeniden başlat), `shutdown` (kapat). Son dördüne `"confirm": true` vermek iyi olur |
 
 #### Tuş adları (`keys` için)
 
@@ -230,7 +263,12 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 |---|---|
 | Panel "Bilgisayara ulaşılamıyor" diyor | **📱 Cihaz bağla** penceresindeki ağ denetimine bak (Genel profil ya da güvenlik duvarı). İkisi aynı modemde mi? |
 | Tuş butonları bir programda çalışmıyor | O program **yönetici olarak** çalışıyorsa (bazı oyunlar, Görev Yöneticisi) Windows normal programların ona tuş göndermesine izin vermez. Control Deck'i de yönetici olarak çalıştır |
-| Bir oyun tuşları algılamıyor | Butona `"hold": 80` ekle (tuşları biraz daha uzun basılı tutar) |
+| Bir oyun tuşları algılamıyor | Butonda **🎮 Oyun modu**'nu aç, **Gelişmiş** bölümündeki basılı tutma süresini 60–80 ms yap. Oyun yönetici olarak çalışıyorsa bir üst satıra bak |
+| Uyku butonu sadece ekranı kapatıyor | Bu bilgisayar klasik uykuyu desteklemiyor (Modern Bekleme). Control Deck o zaman ekranları kapatır; Windows, güç ayarlarındaki süre dolunca uykuya geçer |
+| "Hazırda bekletme bu bilgisayarda kapalı" | Komut İstemi'ni yönetici olarak aç: `powercfg /hibernate on` |
+| Bas-konuş bıraktıktan sonra mikrofon açık kaldı | Olmaması gerekir: bağlantı koparsa 3 saniyede kendiliğinden kapanır. Kalırsa butona bir kez daha basılı tutup bırak |
+| Ses profili "aygıt bulunamadı" diyor | Profili kaydederken takılı olan kulaklık ya da mikrofon şu an takılı değil. Takıp yeniden uygula ya da profili **⟳ Güncelle** |
+| Panel gece saatini göstermiyor | Gece ekranı sadece seçilen saatlerde ve 15 saniye dokunulmayınca gelir. Panelin 1.3.0 sürümü olmalı: sayfayı bir kez yenile |
 | Discord butonu "Discord bağlı değil" diyor | **Ayarlar → Discord**'daki kurulumu yap. "Client ID geçersiz": ID'yi yanlış kopyalamışsın. "Redirects": 3. adımdaki `http://localhost`'u ekle |
 | Soundpad butonu "Soundpad açık değil" diyor | Soundpad'i aç. Ses adını Soundpad'de değiştirdiysen butondaki sesi yeniden seç |
 | Steam hesabı şifre soruyor | O hesapla Steam'e bir kez "Beni hatırla" işaretli giriş yap; sonraki geçişler şifresiz olur |

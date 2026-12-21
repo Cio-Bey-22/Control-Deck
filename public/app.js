@@ -5,9 +5,14 @@
   'use strict';
 
   var TOKEN_KEY = 'control-deck-token';
+  var PANEL_KEY = 'control-deck-panel'; // night screen and idle settings, for the clock while the PC is away
   var HOLD_MS = 800;   // hold time for buttons with "confirm": true
+  var LONG_MS = 500;   // a hold this long runs a button's "long press" action
   var MOVE_PX = 14;    // a touch that moves further is a swipe, not a press
   var SWIPE_PX = 70;
+  var NIGHT_AFTER = 15;   // seconds without a touch before the night screen comes (back)
+  var OFFLINE_AFTER = 12; // seconds without the PC before its clock shows
+  var SEND_EVERY = 90;    // ms between values while a slider moves
 
   var state = {
     token: storeGet(TOKEN_KEY) || '',
@@ -22,7 +27,15 @@
     lastTouch: 0,
     audio: null,
     press: null,
-    trail: []   // names of the pages we came from into folders, for ‹ Geri
+    ctl: null,      // a finger on a slider or button inside a sound tile
+    ptt: null,      // a push-to-talk button being held
+    trail: [],      // names of the pages we came from into folders, for ‹ Geri
+    lastActivity: Date.now(),
+    lastEvent: 0,   // the last news from the PC (it says hello every 20 seconds)
+    offlineSince: Date.now(),
+    wakeUntil: 0,   // the PC's clock was tapped away: show the buttons for a while
+    rest: '',       // '', 'night', 'dim' or 'offline': what covers the buttons now
+    appVersion: ''  // the Control Deck version this panel came from; a new one reloads the panel
   };
 
   function $(id) { return document.getElementById(id); }
@@ -66,6 +79,10 @@
         state.retryTimer = setTimeout(loadConfig, 5000);
         return;
       }
+      // Control Deck was updated on the PC: load its new panel (no need to close and reopen the app)
+      if (state.appVersion && r.app && r.app !== state.appVersion) { location.reload(); return; }
+      if (r.app) state.appVersion = r.app;
+      if (r.panel) { savedPanel = r.panel; storeSet(PANEL_KEY, JSON.stringify(r.panel)); }
       var oldName = state.config && state.config.pages[state.page] ? state.config.pages[state.page].name : null;
       state.config = r;
       state.page = -1;
@@ -96,6 +113,7 @@
     var es = new EventSource('/api/events' + (state.token ? '?t=' + encodeURIComponent(state.token) : ''));
     state.es = es;
     es.onopen = function () {
+      state.lastEvent = Date.now();
       var wasDown = !state.connected;
       setConnected(true);
       if (wasDown && state.config) loadConfig(); // catch up on edits made while we were away
@@ -107,6 +125,12 @@
         state.reconnectTimer = setTimeout(loadConfig, 3000);
       }
     };
+    es.addEventListener('hello', function (ev) {
+      var d = {};
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.app && state.appVersion && d.app !== state.appVersion) location.reload();
+    });
+    es.addEventListener('ping', function () { state.lastEvent = Date.now(); });
     es.addEventListener('config', function (ev) {
       var d = {};
       try { d = JSON.parse(ev.data); } catch (e) { /* ignore */ }
@@ -129,6 +153,15 @@
     es.addEventListener('voice', function (ev) {
       try { DeckWidgets.setLive('voice', JSON.parse(ev.data)); } catch (e) { return; }
       DeckWidgets.refreshKind(grid, 'voice');
+    });
+    // sound devices and programs with their volume; how loud the microphone is
+    es.addEventListener('mixer', function (ev) {
+      try { DeckWidgets.setLive('mixer', JSON.parse(ev.data)); } catch (e) { return; }
+      DeckWidgets.refreshKind(grid, 'mixer');
+    });
+    es.addEventListener('meter', function (ev) {
+      try { DeckWidgets.setLive('meter', JSON.parse(ev.data)); } catch (e) { return; }
+      DeckWidgets.refreshKind(grid, 'meter');
     });
     // a two-state button changed state (pressed here or on another device)
     es.addEventListener('state', function (ev) {
@@ -161,6 +194,8 @@
   }
 
   function setConnected(on) {
+    if (on) state.offlineSince = 0;
+    else if (state.connected || !state.offlineSince) state.offlineSince = Date.now();
     state.connected = on;
     $('dot').className = on ? 'dot on' : 'dot';
   }
@@ -268,6 +303,7 @@
     if (b.textSize === 's' || b.textSize === 'l') cls.push('ts-' + b.textSize);
     if (b.iconSize === 's' || b.iconSize === 'l') cls.push('is-' + b.iconSize);
     if (b.on) cls.push('on2');
+    if (b.ptt) cls.push('ptt');
     if (b.error) cls.push('broken');
     el.className = cls.join(' ');
 
@@ -300,6 +336,7 @@
       hold.textContent = 'BASILI TUT';
       el.appendChild(hold);
     }
+    longMark(el, b);
     if (b.error) {
       var warn = document.createElement('div');
       warn.className = 'warn';
@@ -323,6 +360,7 @@
     if (b.error) cls.push('broken');
     el.className = cls.join(' ');
     el.appendChild(DeckWidgets.create(b));
+    longMark(el, b);
     if (b.error) {
       var warn = document.createElement('div');
       warn.className = 'warn';
@@ -335,7 +373,16 @@
     return el;
   }
 
-  var LIVE_TILES = { media: true, voice: true };
+  // three dots in the corner: holding this button does something else
+  function longMark(el, b) {
+    if (!b.long) return;
+    var m = document.createElement('div');
+    m.className = 'lmark';
+    m.textContent = '•••';
+    el.appendChild(m);
+  }
+
+  var LIVE_TILES = { media: true, voice: true, volume: true, mixer: true, mic: true, devices: true };
 
   /** Info tiles that need system info (or, with live, the ones for what's playing and the voice channel). */
   function hasWidgets(cfg, live) {
@@ -355,6 +402,8 @@
       if (r.status !== 200) return;
       DeckWidgets.setLive('media', r.media);
       DeckWidgets.setLive('voice', r.voice);
+      DeckWidgets.setLive('mixer', r.mixer);
+      DeckWidgets.setLive('meter', r.meter);
       DeckWidgets.refresh(grid);
     }, function () { /* news comes with the next change anyway */ });
   }
@@ -466,31 +515,74 @@
     return null;
   }
 
+  /** A slider, mute button or device row inside a sound tile. */
+  function ctlFrom(node) {
+    while (node && node !== grid) {
+      if (node.getAttribute && node.getAttribute('data-ctl')) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
   function buttonOf(el) {
     var page = currentPage();
     return el && page ? page.buttons[Number(el.getAttribute('data-i'))] : null;
   }
 
+  // touch and mouse both come here
+  function touchStart(target, x, y) {
+    var c = ctlFrom(target);
+    if (c) beginCtl(c, x, y);
+    else beginPress(keyFrom(target), x, y);
+  }
+  function touchMove(x, y) {
+    if (state.ctl) moveCtl(x, y);
+    else movePress(x, y);
+  }
+  function touchEnd(x, y) {
+    if (state.ctl) endCtl(x, y);
+    else endPress(x, y);
+  }
+  function touchCancel() {
+    var c = state.ctl;
+    state.ctl = null;
+    if (c) {
+      clearTimeout(c.timer);
+      if (c.kind === 'vol') DeckWidgets.holdSlider(c.el, false);
+      c.el.classList.remove('down');
+    }
+    cancelPress();
+  }
+
   function beginPress(el, x, y) {
     cancelPress();
     var b = buttonOf(el);
-    if (b && b.idle) b = null; // an info tile without a press action
-    var p = { el: b ? el : null, x: x, y: y, moved: false, held: false, timer: null };
+    if (b && b.idle && !b.long) b = null; // an info tile without a press action
+    var p = { el: b ? el : null, x: x, y: y, moved: false, held: false, long: false, timer: null };
     state.press = p;
     if (!b) return;
     el.classList.add('down');
+    if (b.ptt) { pttStart(el); return; }
     if (b.confirm) {
       el.classList.add('holding');
       p.timer = setTimeout(function () {
         p.held = true;
         el.classList.add('armed');
       }, HOLD_MS);
+    } else if (b.long) {
+      // held for half a second: the other action runs right away, without waiting for the finger to come up
+      p.timer = setTimeout(function () {
+        p.long = true;
+        el.classList.remove('down');
+        if (navigator.vibrate) navigator.vibrate(20);
+        trigger(el, b, Number(el.getAttribute('data-i')), true);
+      }, LONG_MS);
     }
   }
 
   function movePress(x, y) {
     var p = state.press;
-    if (!p || p.moved) return;
+    if (!p || p.moved || state.ptt) return; // a finger on push-to-talk may wander a little
     if (Math.abs(x - p.x) > MOVE_PX || Math.abs(y - p.y) > MOVE_PX) {
       p.moved = true;
       release(p);
@@ -507,6 +599,7 @@
   }
 
   function cancelPress() {
+    if (state.ptt) pttEnd();
     if (state.press) release(state.press);
     state.press = null;
   }
@@ -516,6 +609,8 @@
     if (!p) return;
     state.press = null;
     release(p);
+    if (state.ptt) { pttEnd(); return; }
+    if (p.long) return; // the long-press action already ran
     var dx = x - p.x, dy = y - p.y;
     if (state.config && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
       var page = currentPage();
@@ -525,20 +620,23 @@
     }
     if (p.moved || !p.el) return;
     var b = buttonOf(p.el);
-    if (!b) return;
+    if (!b || b.idle) return;
     if (b.confirm && !p.held) { toast('Bu buton için basılı tut'); return; }
-    trigger(p.el, b, Number(p.el.getAttribute('data-i')));
+    trigger(p.el, b, Number(p.el.getAttribute('data-i')), false);
   }
 
-  function trigger(el, b, index) {
-    if (b.page !== undefined) { tick(); goToPage(b.page); return; }
+  function trigger(el, b, index, long) {
+    var target = long ? b.longPage : b.page;
+    if (target !== undefined) { tick(); goToPage(target); return; }
     if (b.error) { flash(el, false); toast(b.error, true); return; }
     tick();
     el.classList.add('busy');
     var cfg = state.config;
     var pageIndex = state.page;
+    var body = { v: cfg.v, page: pageIndex, index: index };
+    if (long) body.long = true;
     // a press may take a while (a Steam account switch restarts Steam): wait longer than for other requests
-    api('POST', '/api/press', { v: cfg.v, page: pageIndex, index: index }, 45000).then(function (r) {
+    api('POST', '/api/press', body, 45000).then(function (r) {
       el.classList.remove('busy');
       if (r.status === 401) { showLogin(); return; }
       if (r.status === 409) { toast('Butonlar değişmiş, tekrar bas'); loadConfig(); return; }
@@ -557,6 +655,127 @@
     });
   }
 
+  // ---------- push-to-talk: the microphone is on while the finger stays on the button ----------
+
+  function holdSend(p, what) {
+    return api('POST', '/api/hold', { v: p.v, page: p.page, index: p.index, state: what }, 8000)
+      .then(null, function () { return { ok: false, net: true }; });
+  }
+
+  function pttStart(el) {
+    var p = { v: state.config.v, page: state.page, index: Number(el.getAttribute('data-i')), el: el, timer: null };
+    state.ptt = p;
+    el.classList.add('talking');
+    tick();
+    if (navigator.vibrate) navigator.vibrate(15);
+    holdSend(p, 'down').then(function (r) {
+      if (r.status === 409) { pttEnd(); loadConfig(); return; }
+      if (r.ok) return;
+      if (state.ptt === p) pttEnd();
+      flash(el, false);
+      toast(r.net ? 'Bilgisayara ulaşılamadı' : r.error || 'Bas-konuş çalışmadı', true);
+    });
+    // "still held": without it the PC turns the microphone back by itself after 3 seconds
+    p.timer = setInterval(function () {
+      holdSend(p, 'alive').then(function (r) {
+        if (state.ptt !== p || r.ok) return;
+        pttEnd();
+        toast(r.net ? 'Bilgisayara ulaşılamadı' : 'Bas-konuş kapandı (en fazla 1 dakika)', true);
+      });
+    }, 1000);
+  }
+
+  function pttEnd() {
+    var p = state.ptt;
+    if (!p) return;
+    state.ptt = null;
+    clearInterval(p.timer);
+    p.el.classList.remove('talking');
+    p.el.classList.remove('down');
+    holdSend(p, 'up');
+  }
+
+  // ---------- sound tiles: sliders, mute buttons, device rows ----------
+  // The panel only says which tile, which row and the new value; what that changes is decided on the PC.
+
+  function beginCtl(el, x, y) {
+    cancelPress();
+    var tile = keyFrom(el);
+    if (!tile) return;
+    var c = { el: el, tile: tile, kind: el.getAttribute('data-ctl'), k: el.getAttribute('data-k') || '', x: x, y: y,
+      moved: false, last: 0, sent: null, value: null, timer: null };
+    state.ctl = c;
+    if (c.kind === 'vol') {
+      DeckWidgets.holdSlider(el, true);
+      slideTo(c, x, y, false);
+    } else el.classList.add('down');
+  }
+
+  function moveCtl(x, y) {
+    var c = state.ctl;
+    if (c.kind === 'vol') { slideTo(c, x, y, false); return; }
+    if (!c.moved && (Math.abs(x - c.x) > MOVE_PX || Math.abs(y - c.y) > MOVE_PX)) {
+      c.moved = true;
+      c.el.classList.remove('down');
+    }
+  }
+
+  function endCtl(x, y) {
+    var c = state.ctl;
+    state.ctl = null;
+    if (c.kind === 'vol') {
+      slideTo(c, x, y, true);
+      DeckWidgets.holdSlider(c.el, false);
+      return;
+    }
+    c.el.classList.remove('down');
+    if (c.moved) return;
+    tick();
+    sendCtl(c, c.kind, null);
+  }
+
+  /** The finger at (x, y) on a slider: the value right under it (from the bottom or from the left). */
+  function slideTo(c, x, y, final) {
+    var r = c.el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var vertical = (' ' + c.el.className + ' ').indexOf(' v ') >= 0;
+    var f = vertical ? (r.bottom - y) / r.height : (x - r.left) / r.width;
+    var v = Math.round(Math.max(0, Math.min(1, f)) * 100);
+    c.value = v;
+    DeckWidgets.showSlider(c.el, v);
+    var w = c.tile.querySelector('.wdg');
+    if (w) DeckWidgets.draw(w); // the number on the tile follows the finger
+    clearTimeout(c.timer);
+    if (v === c.sent) return;
+    var now = Date.now();
+    if (final || now - c.last >= SEND_EVERY) {
+      c.last = now;
+      c.sent = v;
+      sendCtl(c, 'vol', v);
+    } else {
+      c.timer = setTimeout(function () {
+        if (c.value === c.sent) return;
+        c.last = Date.now();
+        c.sent = c.value;
+        sendCtl(c, 'vol', c.value);
+      }, SEND_EVERY - (now - c.last));
+    }
+  }
+
+  function sendCtl(c, op, value) {
+    var cfg = state.config;
+    if (!cfg) return;
+    var body = { v: cfg.v, page: state.page, index: Number(c.tile.getAttribute('data-i')), op: op, key: c.k, value: value };
+    api('POST', '/api/control', body, 10000).then(function (r) {
+      if (r.status === 401) { showLogin(); return; }
+      if (r.status === 409) { loadConfig(); return; }
+      if (!r.ok) toast(r.error || 'Bir hata oluştu', true);
+    }, function () {
+      toast('Bilgisayara ulaşılamadı', true);
+      setConnected(false);
+    });
+  }
+
   function flash(el, ok) {
     el.classList.remove('ok');
     el.classList.remove('err');
@@ -568,30 +787,30 @@
   // touch (iPad) and mouse (testing on the PC); emulated mouse events after a touch are ignored
   grid.addEventListener('touchstart', function (e) {
     state.lastTouch = Date.now();
-    if (e.touches.length > 1) { cancelPress(); return; }
+    if (e.touches.length > 1) { touchCancel(); return; }
     var t = e.changedTouches[0];
-    beginPress(keyFrom(e.target), t.clientX, t.clientY);
+    touchStart(e.target, t.clientX, t.clientY);
   }, { passive: true });
   grid.addEventListener('touchmove', function (e) {
     var t = e.changedTouches[0];
-    movePress(t.clientX, t.clientY);
+    touchMove(t.clientX, t.clientY);
   }, { passive: true });
   grid.addEventListener('touchend', function (e) {
     state.lastTouch = Date.now();
     unlockAudio();
     autoFullscreen();
     var t = e.changedTouches[0];
-    endPress(t.clientX, t.clientY);
+    touchEnd(t.clientX, t.clientY);
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
-  grid.addEventListener('touchcancel', cancelPress);
+  grid.addEventListener('touchcancel', touchCancel);
 
   function fromMouse() { return Date.now() - state.lastTouch > 800; }
   grid.addEventListener('mousedown', function (e) {
-    if (fromMouse() && e.button === 0) beginPress(keyFrom(e.target), e.clientX, e.clientY);
+    if (fromMouse() && e.button === 0) touchStart(e.target, e.clientX, e.clientY);
   });
-  window.addEventListener('mousemove', function (e) { if (fromMouse()) movePress(e.clientX, e.clientY); });
-  window.addEventListener('mouseup', function (e) { if (fromMouse()) endPress(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', function (e) { if (fromMouse() && (state.press || state.ctl)) touchMove(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', function (e) { if (fromMouse()) touchEnd(e.clientX, e.clientY); });
 
   tabs.addEventListener('click', function (e) {
     var p = e.target.getAttribute && e.target.getAttribute('data-p');
@@ -805,11 +1024,112 @@
     else if (e.key === 'Enter') padKey('ok');
   });
 
+  // ---------- resting: night screen, dimming, back to the first page, a clock while the PC is away ----------
+
+  var savedPanel = readPanel();
+  function readPanel() {
+    try { return JSON.parse(storeGet(PANEL_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function panelOpts() { return (state.config && state.config.panel) || savedPanel; }
+
+  function minutesOf(t) { var p = String(t || '0:0').split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+
+  /** Is it night by the settings (from 23:00 to 07:00 goes over midnight)? */
+  function inNight(n, d) {
+    if (!n || !n.on) return false;
+    var now = d.getHours() * 60 + d.getMinutes(), from = minutesOf(n.from), to = minutesOf(n.to);
+    if (from === to) return true;
+    return from < to ? now >= from && now < to : now >= from || now < to;
+  }
+
+  var CLOCK_COLORS = { warm: '#ffb066', white: '#f4f6fa', red: '#ff5c50' };
+
+  function two(n) { return ('0' + n).slice(-2); }
+  function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+
+  function restTick() {
+    var o = panelOpts();
+    var now = Date.now();
+    var d = new Date();
+    var idle = (now - state.lastActivity) / 1000;
+    // a connection that went quiet (the Wi-Fi went away): the PC says hello every 20 seconds
+    if (state.es && state.connected && state.lastEvent && now - state.lastEvent > 50000) {
+      state.es.close();
+      state.es = null;
+      setConnected(false);
+      loadConfig();
+    }
+    var mode = '';
+    if (o) {
+      var away = !state.connected && state.offlineSince && now - state.offlineSince > OFFLINE_AFTER * 1000;
+      if (away && o.offlineClock !== false && $('login').hidden && now > state.wakeUntil) mode = 'offline';
+      else if (state.config && inNight(o.night, d) && idle > NIGHT_AFTER) mode = 'night';
+      else if (state.config && o.idleDim > 0 && idle > o.idleDim * 60) mode = 'dim';
+      if (state.config && o.idleHome > 0 && idle > o.idleHome) goHome();
+    }
+    showRest(mode, o || {}, d);
+  }
+
+  /** Nobody touched the panel for a while: back to the first page (unless this page should stay). */
+  function goHome() {
+    var list = visiblePages();
+    var page = currentPage();
+    if (!list.length || state.page === list[0] || (page && page.stay)) return;
+    if (state.press || state.ctl || state.ptt) return;
+    state.trail = [];
+    state.page = list[0];
+    render(true);
+  }
+
+  function showRest(mode, o, d) {
+    var el = $('rest');
+    if (mode !== state.rest) {
+      state.rest = mode;
+      el.className = mode;
+      el.hidden = !mode;
+    }
+    if (!mode || mode === 'dim') return;
+    var n = o.night || {};
+    var night = mode === 'night' || inNight(n, d);
+    var face = $('rest-face');
+    face.style.color = night ? CLOCK_COLORS[n.clock] || CLOCK_COLORS.warm : CLOCK_COLORS.white;
+    face.style.opacity = String(night ? Math.max(0.1, (n.bright || 60) / 100) : 0.85);
+    // moves a few pixels every minute, so a phone's OLED screen does not keep the clock burnt in
+    var m = d.getMinutes();
+    var shift = 'translate(' + ((m % 7) - 3) * 5 + 'px,' + ((m % 5) - 2) * 5 + 'px)';
+    face.style.webkitTransform = shift;
+    face.style.transform = shift;
+    setText($('rest-clock'), two(d.getHours()) + ':' + two(m));
+    setText($('rest-date'), DeckWidgets.dateText(d));
+    setText($('rest-note'), mode === 'offline' ? 'Bilgisayara ulaşılamıyor · yeniden bağlanılıyor…' : '');
+  }
+
+  // a tap wakes the panel up; it never presses the button under the finger
+  var restEl = $('rest');
+  function wake(e) {
+    state.lastActivity = Date.now();
+    if (state.rest === 'offline') { state.wakeUntil = Date.now() + 15000; loadConfig(); }
+    showRest('', {}, new Date());
+    if (e && e.cancelable) e.preventDefault();
+  }
+  restEl.addEventListener('touchstart', function (e) {
+    state.lastTouch = Date.now();
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  restEl.addEventListener('touchend', function (e) { state.lastTouch = Date.now(); wake(e); }, { passive: false });
+  restEl.addEventListener('mousedown', function (e) { if (fromMouse()) wake(e); });
+
+  function activity() { state.lastActivity = Date.now(); }
+  document.addEventListener('touchstart', activity, { capture: true, passive: true });
+  document.addEventListener('mousedown', activity, true);
+  document.addEventListener('keydown', activity, true);
+  setInterval(restTick, 1000);
+
   // ---------- clock, resize, wake-up ----------
 
   function drawClock() {
     var d = new Date();
-    $('clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    $('clock').textContent = two(d.getHours()) + ':' + two(d.getMinutes());
   }
   drawClock();
   setInterval(drawClock, 10000);
@@ -826,7 +1146,7 @@
 
   // iOS drops the connection while the screen is off; reconnect when the panel is visible again
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) return;
+    if (document.hidden) { if (state.ptt) pttEnd(); return; }
     if (state.es) { state.es.close(); state.es = null; }
     setConnected(false);
     if ($('login').hidden) loadConfig();

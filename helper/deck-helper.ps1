@@ -11,6 +11,7 @@ $ProgressPreference = 'SilentlyContinue'
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -39,6 +40,7 @@ public static class DeckInput {
     const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     const uint KEYEVENTF_KEYUP = 0x0002;
     const uint KEYEVENTF_UNICODE = 0x0004;
+    const uint KEYEVENTF_SCANCODE = 0x0008;
 
     static bool IsExtended(ushort vk) {
         switch (vk) {
@@ -53,13 +55,15 @@ public static class DeckInput {
         return vk >= 0xA6 && vk <= 0xB7;                // browser, volume and media keys
     }
 
-    static INPUT Key(ushort vk, bool up) {
+    // scan: send the hardware scan code only ("game mode"): games that read the keyboard directly see these
+    static INPUT Key(ushort vk, bool up, bool scan) {
         INPUT i = new INPUT();
         i.type = INPUT_KEYBOARD;
         i.u.ki.wVk = vk;
         i.u.ki.wScan = (ushort)MapVirtualKey(vk, 0);
         uint flags = up ? KEYEVENTF_KEYUP : 0;
         if (IsExtended(vk)) flags |= KEYEVENTF_EXTENDEDKEY;
+        if (scan && i.u.ki.wScan != 0) { flags |= KEYEVENTF_SCANCODE; i.u.ki.wVk = 0; } // keys without a scan code (media keys) stay as they are
         i.u.ki.dwFlags = flags;
         return i;
     }
@@ -80,12 +84,12 @@ public static class DeckInput {
     }
 
     // Presses the keys in order, holds them for a moment (games poll key state), releases them in reverse order.
-    public static void Combo(ushort[] vks, int holdMs) {
+    public static void Combo(ushort[] vks, int holdMs, bool scan) {
         INPUT[] down = new INPUT[vks.Length];
         INPUT[] up = new INPUT[vks.Length];
         for (int k = 0; k < vks.Length; k++) {
-            down[k] = Key(vks[k], false);
-            up[k] = Key(vks[vks.Length - 1 - k], true);
+            down[k] = Key(vks[k], false, scan);
+            up[k] = Key(vks[vks.Length - 1 - k], true, scan);
         }
         Send(down);
         if (holdMs > 0) Thread.Sleep(holdMs);
@@ -97,8 +101,8 @@ public static class DeckInput {
         List<INPUT> list = new List<INPUT>();
         foreach (char c in text) {
             if (c == '\r') continue;
-            if (c == '\n') { list.Add(Key(0x0D, false)); list.Add(Key(0x0D, true)); continue; }
-            if (c == '\t') { list.Add(Key(0x09, false)); list.Add(Key(0x09, true)); continue; }
+            if (c == '\n') { list.Add(Key(0x0D, false, false)); list.Add(Key(0x0D, true, false)); continue; }
+            if (c == '\t') { list.Add(Key(0x09, false, false)); list.Add(Key(0x09, true, false)); continue; }
             list.Add(Unicode(c, false));
             list.Add(Unicode(c, true));
         }
@@ -109,6 +113,59 @@ public static class DeckInput {
     [DllImport("user32.dll")]
     static extern bool AllowSetForegroundWindow(int dwProcessId);
     public static void AllowForeground() { AllowSetForegroundWindow(-1); }
+}
+
+// Lock, screens off, sleep, hibernate, restart, shut down.
+public static class DeckPower {
+    [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
+    [DllImport("powrprof.dll")] static extern bool IsPwrHibernateAllowed();
+    [DllImport("powrprof.dll")] static extern bool IsPwrSuspendAllowed();
+    [DllImport("user32.dll", SetLastError = true)] static extern bool LockWorkStation();
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    // a moment later, so the answer reaches the phone before the PC goes to sleep or the screens go dark
+    static void Later(ThreadStart what) {
+        Thread t = new Thread(delegate () { try { Thread.Sleep(700); what(); } catch (Exception) { } });
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    // SC_MONITORPOWER 2: every screen off; any mouse move or key wakes them
+    static void ScreensOff() { PostMessage((IntPtr)0xFFFF, 0x0112, (IntPtr)0xF170, (IntPtr)2); }
+
+    static void Shutdown(string args) {
+        ProcessStartInfo p = new ProcessStartInfo("shutdown.exe", args);
+        p.UseShellExecute = false;
+        p.CreateNoWindow = true;
+        Process.Start(p);
+    }
+
+    public static void Run(string what) {
+        switch (what) {
+            case "lock":
+                if (!LockWorkStation()) throw new InvalidOperationException("lock-failed");
+                return;
+            case "screenoff":
+                Later(ScreensOff);
+                return;
+            case "sleep":
+                // PCs with "modern standby" have no classic sleep: turning the screens off puts them to sleep
+                if (IsPwrSuspendAllowed()) Later(delegate () { SetSuspendState(false, false, false); });
+                else Later(ScreensOff);
+                return;
+            case "hibernate":
+                if (!IsPwrHibernateAllowed()) throw new InvalidOperationException("no-hibernate");
+                Later(delegate () { SetSuspendState(true, false, false); });
+                return;
+            case "restart":
+                Later(delegate () { Shutdown("/r /t 0"); });
+                return;
+            case "shutdown":
+                Later(delegate () { Shutdown("/s /t 0"); });
+                return;
+        }
+        throw new InvalidOperationException("unknown power command: " + what);
+    }
 }
 '@
 
@@ -269,6 +326,10 @@ public static class DeckAudio {
         [PreserveSig] int SetAllVolumes(int count, [MarshalAs(UnmanagedType.LPArray)] float[] levels, IntPtr ctx);
         [PreserveSig] int GetAllVolumes(int count, [MarshalAs(UnmanagedType.LPArray)] float[] levels);
     }
+    [Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioMeterInformation {
+        [PreserveSig] int GetPeakValue(out float peak);
+    }
     // not documented, but what the Sound control panel itself uses to change the default device
     [Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IPolicyConfig {
@@ -294,6 +355,7 @@ public static class DeckAudio {
     // a program's volume: the mixer's own slider when Windows offers it, otherwise the session's channel volumes
     // (some Windows builds no longer hand out the slider to other programs)
     static Dictionary<string, float> beforeMute = new Dictionary<string, float>();
+    static Dictionary<int, string> titles = new Dictionary<int, string>(); // process id -> program name (slow to read)
     class Session {
         public string App; public string Title;
         public ISimpleAudioVolume Simple; public IChannelAudioVolume Channels;
@@ -445,7 +507,7 @@ public static class DeckAudio {
         return "{\"mic\":" + mic + ",\"output\":" + DevJson(Default(RENDER, 0)) + ",\"input\":" + DevJson(Default(CAPTURE, 0)) + "}";
     }
 
-    static List<Session> Sessions(bool titles) {
+    static List<Session> Sessions(bool withTitles) {
         List<Session> list = new List<Session>();
         Guid iid = typeof(IAudioSessionManager2).GUID;
         foreach (Dev dev in List(RENDER)) {
@@ -471,7 +533,15 @@ public static class DeckAudio {
                 try {
                     Process p = Process.GetProcessById(pid);
                     s.App = p.ProcessName;
-                    if (titles) { try { s.Title = p.MainModule.FileVersionInfo.FileDescription; } catch (Exception) { } }
+                    if (withTitles) {
+                        string t;
+                        if (!titles.TryGetValue(pid, out t)) {
+                            try { t = p.MainModule.FileVersionInfo.FileDescription; } catch (Exception) { t = null; }
+                            if (titles.Count > 500) titles.Clear();
+                            titles[pid] = t;
+                        }
+                        s.Title = t;
+                    }
                 } catch (Exception) { continue; }
                 if (string.IsNullOrEmpty(s.Title)) s.Title = s.App;
                 list.Add(s);
@@ -495,11 +565,16 @@ public static class DeckAudio {
     }
 
     /** One program's volume: step in percent (+10, -10), mute 1 / 0 / -1 (the other way round) / -2 (leave). */
-    public static string AppVolume(string app, int step, int mute) {
+    static List<Session> FindApp(string app) {
         string want = (app ?? "").Trim();
         if (want.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) want = want.Substring(0, want.Length - 4);
         List<Session> hits = Sessions(false).FindAll(delegate (Session s) { return string.Equals(s.App, want, StringComparison.OrdinalIgnoreCase); });
         if (hits.Count == 0) throw new Exception("no-app");
+        return hits;
+    }
+
+    public static string AppVolume(string app, int step, int mute) {
+        List<Session> hits = FindApp(app);
         bool muted = hits[0].Muted();
         bool muteTo = mute == 1 ? true : mute == 0 ? false : mute == -1 ? !muted : (step > 0 ? false : muted); // turning up unmutes
         float level = hits[0].Get();
@@ -510,6 +585,119 @@ public static class DeckAudio {
         }
         if (step == 0 || mute >= 0) foreach (Session s in hits) s.Mute(muteTo);
         return "{\"volume\":" + (int)Math.Round(hits[0].Get() * 100) + ",\"muted\":" + B(hits[0].Muted()) + "}";
+    }
+
+    /** One program's volume set to level (0-100, or -1 to leave), mute 1 / 0 / -1 (the other way round) / -2 (leave). */
+    public static string AppSet(string app, int level, int mute) {
+        List<Session> hits = FindApp(app);
+        if (level >= 0) {
+            if (level > 0 && mute == -2 && hits[0].Muted()) foreach (Session s in hits) s.Mute(false); // turning up unmutes
+            foreach (Session s in hits) s.Set(Math.Min(100, level) / 100f);
+        }
+        if (mute != -2) {
+            bool to = mute == 1 ? true : mute == 0 ? false : !hits[0].Muted();
+            foreach (Session s in hits) s.Mute(to);
+        }
+        return "{\"volume\":" + Pct(hits[0].Get()) + ",\"muted\":" + B(hits[0].Muted()) + "}";
+    }
+
+    static int Pct(float v) { return (int)Math.Round(v * 100); }
+
+    static string EndpointJson(Dev d, bool isDefault) {
+        float v = 0;
+        bool m = false;
+        try { IAudioEndpointVolume ev = Volume(d.D); ev.GetMasterVolumeLevelScalar(out v); ev.GetMute(out m); } catch (Exception) { }
+        return "{\"id\":" + Q(d.Id) + ",\"name\":" + Q(d.Name) + ",\"default\":" + B(isDefault) + ",\"volume\":" + Pct(v) + ",\"muted\":" + B(m) + "}";
+    }
+
+    static string EndpointList(int flow) {
+        Dev def = Default(flow, 0);
+        StringBuilder b = new StringBuilder("[");
+        foreach (Dev d in List(flow)) {
+            if (b.Length > 1) b.Append(',');
+            b.Append(EndpointJson(d, def != null && def.Id == d.Id));
+        }
+        return b.Append(']').ToString();
+    }
+
+    /** What the sound tiles show: every playback and recording device with its volume, and the programs that play sound. */
+    public static string Snapshot() {
+        return "{\"outputs\":" + EndpointList(RENDER) + ",\"inputs\":" + EndpointList(CAPTURE) + ",\"apps\":" + Apps() + "}";
+    }
+
+    static Dev Find(int flow, string id) {
+        if (string.IsNullOrEmpty(id)) return Default(flow, 0);
+        foreach (Dev d in List(flow)) if (d.Id == id) return d;
+        return null;
+    }
+
+    /** A device's volume (level 0-100, or -1 to leave) and mute (1 / 0 / -1 the other way round / -2 leave). No id: the default one. */
+    public static string EndpointSet(int flow, string id, int level, int mute) {
+        Dev d = Find(flow, id);
+        if (d == null) throw new Exception(flow == CAPTURE && string.IsNullOrEmpty(id) ? "no-mic" : "no-device");
+        IAudioEndpointVolume ev = Volume(d.D);
+        bool m;
+        if (level >= 0) {
+            Check(ev.SetMasterVolumeLevelScalar(Math.Min(100, level) / 100f, IntPtr.Zero));
+            Check(ev.GetMute(out m));
+            // moving a speaker's slider up turns its sound back on (never a microphone's: that has to be on purpose)
+            if (m && level > 0 && mute == -2 && flow == RENDER) Check(ev.SetMute(false, IntPtr.Zero));
+        }
+        if (mute != -2) {
+            Check(ev.GetMute(out m));
+            Check(ev.SetMute(mute == 1 ? true : mute == 0 ? false : !m, IntPtr.Zero));
+        }
+        return EndpointJson(d, false);
+    }
+
+    static IAudioMeterInformation meter;
+    static string meterId;
+
+    /** How loud the default microphone is right now (0-100; -1: no microphone). Only while a program uses it (Discord, a game). */
+    public static int MicPeak() {
+        Dev d = Default(CAPTURE, 0);
+        if (d == null) return -1;
+        if (meter == null || meterId != d.Id) {
+            Guid iid = typeof(IAudioMeterInformation).GUID;
+            object o;
+            Check(d.D.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out o));
+            meter = (IAudioMeterInformation)o;
+            meterId = d.Id;
+        }
+        float p;
+        if (meter.GetPeakValue(out p) != 0) { meter = null; return 0; }
+        return Pct(p);
+    }
+
+    /** Emergency mute: every playback and recording device. Returns the ones that were on, so only those come back. */
+    public static string Panic() {
+        StringBuilder b = new StringBuilder("{");
+        for (int flow = 0; flow < 2; flow++) {
+            b.Append(flow == RENDER ? "\"outputs\":[" : ",\"inputs\":[");
+            bool first = true;
+            foreach (Dev d in List(flow)) {
+                try {
+                    IAudioEndpointVolume ev = Volume(d.D);
+                    bool m;
+                    Check(ev.GetMute(out m));
+                    if (m) continue;
+                    Check(ev.SetMute(true, IntPtr.Zero));
+                    if (!first) b.Append(',');
+                    first = false;
+                    b.Append(Q(d.Id));
+                } catch (Exception) { }
+            }
+            b.Append(']');
+        }
+        return b.Append('}').ToString();
+    }
+
+    /** Turns the sound of these devices back on. */
+    public static void Unmute(int flow, string[] ids) {
+        foreach (Dev d in List(flow)) {
+            if (Array.IndexOf(ids, d.Id) < 0) continue;
+            try { Check(Volume(d.D).SetMute(false, IntPtr.Zero)); } catch (Exception) { }
+        }
     }
 }
 '@
@@ -585,7 +773,7 @@ while ($true) {
         $m = $json | ConvertFrom-Json
         $out = ''
         switch ([string]$m.cmd) {
-            'keys' { [DeckInput]::Combo([uint16[]]$m.vks, [int]$m.hold) }
+            'keys' { [DeckInput]::Combo([uint16[]]$m.vks, [int]$m.hold, [bool]$m.scan) }
             'text' { [DeckInput]::Text([string]$m.text) }
             'open' {
                 $p = @{ FilePath = [string]$m.target }
@@ -611,9 +799,19 @@ while ($true) {
                     'state' { $out = [DeckAudio]::State() }
                     'apps' { $out = [DeckAudio]::Apps() }
                     'appvol' { $out = [DeckAudio]::AppVolume([string]$m.app, [int]$m.step, [int]$m.mute) }
+                    'appset' { $out = [DeckAudio]::AppSet([string]$m.app, [int]$m.level, [int]$m.mute) }
+                    'endpoint' { $out = [DeckAudio]::EndpointSet($flow, [string]$m.id, [int]$m.level, [int]$m.mute) }
+                    'snapshot' { $out = [DeckAudio]::Snapshot() }
+                    'meter' { $out = [string][DeckAudio]::MicPeak() }
+                    'panic' { $out = [DeckAudio]::Panic() }
+                    'unmute' {
+                        [DeckAudio]::Unmute(0, [string[]]@($m.outputs | Where-Object { $_ }))
+                        [DeckAudio]::Unmute(1, [string[]]@($m.inputs | Where-Object { $_ }))
+                    }
                     default { throw "unknown audio command: $($m.op)" }
                 }
             }
+            'power' { [DeckPower]::Run([string]$m.op) }
             'nowplaying' { $out = Get-NowPlaying ([string]$m.known) }
             'ping' { }
             default { throw "unknown command: $($m.cmd)" }

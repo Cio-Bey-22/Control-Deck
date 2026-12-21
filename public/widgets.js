@@ -12,9 +12,15 @@
     net: { icon: '🌐', name: 'İnternet' },
     clock: { icon: '🕒', name: 'Saat' },
     media: { icon: '🎵', name: 'Şu an çalan' },
-    voice: { icon: '🔈', name: 'Ses kanalı' }
+    voice: { icon: '🔈', name: 'Ses kanalı' },
+    volume: { icon: '🔊', name: 'Ses çubuğu' },
+    mixer: { icon: '🎚️', name: 'Ses mikseri' },
+    mic: { icon: '🎙️', name: 'Mikrofon' },
+    devices: { icon: '🎧', name: 'Ses aygıtları' }
   };
-  var ORDER = ['cpu', 'ram', 'gpu', 'disk', 'net', 'clock', 'media', 'voice'];
+  var ORDER = ['cpu', 'ram', 'gpu', 'disk', 'net', 'clock', 'media', 'voice', 'volume', 'mixer', 'mic', 'devices'];
+  // sound tiles: sliders and buttons inside, so the finger reaches them (the other tiles let touches through)
+  var AUDIO = { volume: true, mixer: true, mic: true, devices: true };
   var VOICE_TEXT = {
     off: 'Bekleniyor…', setup: 'Discord bağlı değil (Ayarlar → Discord)', closed: 'Discord kapalı',
     none: 'Bir ses kanalında değilsin'
@@ -27,7 +33,7 @@
 
   var latest = null;
   var hist = { cpu: [], ram: [], gpu: [], down: [] };
-  var live = { media: null, voice: null }; // what's playing, my Discord voice channel
+  var live = { media: null, voice: null, mixer: null, meter: null }; // what's playing, my Discord voice channel, sound
   var coverBase = '/api/cover?';
 
   // ---------- layout: which squares each button covers ----------
@@ -279,9 +285,274 @@
     w.sub.textContent = (v.guild ? v.guild + ' · ' : '') + list.length + ' kişi';
   }
 
+  // ---------- sound tiles: sliders, mute buttons, devices ----------
+
+  /** "Hoparlör (Logitech PRO X Gaming Headset)" -> main "Logitech PRO X Gaming Headset", sub "Hoparlör". */
+  function shortDev(name) {
+    var m = /^(.+?) \((.+)\)$/.exec(name || '');
+    if (!m) return { main: name || '', sub: '' };
+    if (/^(hoparl|speaker|kulakl|headphone|headset|mikrofon|microphone|hat |line|dijital|digital|realtek|ses|audio)/i.test(m[1])) return { main: m[2], sub: m[1] };
+    return { main: m[1], sub: m[2] };
+  }
+
+  function devIcon(name, input) {
+    var n = String(name || '').toLowerCase();
+    if (/headset|headphone|kulakl|airpods|buds|earphone/.test(n)) return '🎧';
+    if (input) return /cam/.test(n) ? '📷' : '🎙️';
+    if (/hdmi|display|monitor|high definition audio|\btv\b/.test(n)) return '🖥️';
+    return '🔊';
+  }
+
+  function findDefault(list) {
+    for (var i = 0; i < (list || []).length; i++) if (list[i]['default']) return list[i];
+    return null;
+  }
+
+  function findDev(list, id, name) {
+    var i;
+    for (i = 0; i < (list || []).length; i++) if (id && list[i].id === id) return list[i];
+    var want = String(name || '').toLowerCase();
+    for (i = 0; want && i < (list || []).length; i++) if (String(list[i].name).toLowerCase().indexOf(want) >= 0) return list[i];
+    return null;
+  }
+
+  function findApp(m, app) {
+    var want = String(app || '').toLowerCase();
+    for (var i = 0; i < m.apps.length; i++) if (m.apps[i].app.toLowerCase() === want) return m.apps[i];
+    return null;
+  }
+
+  function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+
+  function ctl(el, kind, k) {
+    el.setAttribute('data-ctl', kind);
+    el.setAttribute('data-k', k);
+    return el;
+  }
+
+  function slider(parent, k, cls) {
+    var s = ctl(div('sld' + (cls ? ' ' + cls : ''), parent), 'vol', k);
+    s.fill = div('sld-fill', s);
+    return s;
+  }
+
+  /** Shows a slider at v percent. */
+  function showSlider(s, v) {
+    s.value = v;
+    var vertical = (' ' + s.className + ' ').indexOf(' v ') >= 0;
+    s.fill.style.width = vertical ? '' : v + '%';
+    s.fill.style.height = vertical ? v + '%' : '';
+    if (s.pct) setText(s.pct, String(v));
+  }
+
+  /** While a finger moves a slider (and a moment after), the panel's own value wins over the PC's older news. */
+  function holdSlider(s, on) {
+    s.dragging = on;
+    if (!on) s.holdUntil = new Date().getTime() + 1600;
+  }
+
+  function feed(s, v) {
+    if (s.dragging || s.holdUntil > new Date().getTime()) return;
+    showSlider(s, v);
+  }
+
+  function muteGlyph(el, muted, input) {
+    setText(el, muted ? '🔇' : input ? '🎙️' : '🔊');
+    el.className = 'mbtn' + (muted ? ' muted' : '');
+  }
+
+  function createAudio(b) {
+    var w = div('wdg ctl wdg-' + b.widget);
+    w.deckButton = b;
+    if (b.widget === 'volume') {
+      w.sld = slider(w, 'vol', 'whole v');
+      head(w, b);
+      w.mute = ctl(div('mbtn', w), 'mute', 'vol');
+      w.val = div('wdg-val', w);
+      w.sub = div('wdg-sub', w);
+    } else if (b.widget === 'mic') {
+      head(w, b);
+      w.dot = div('mic-dot', w.headEl);
+      var meter = div('mic-meter', w);
+      w.meter = document.createElement('i');
+      meter.appendChild(w.meter);
+      if (spanOf(b).w * spanOf(b).h >= 2) {
+        w.sld = slider(w, 'mic', 'h');
+        var t = div('sld-txt', w.sld);
+        var n = document.createElement('span');
+        n.textContent = 'Seviye';
+        t.appendChild(n);
+        w.sld.pct = document.createElement('b');
+        t.appendChild(w.sld.pct);
+      }
+      w.mute = ctl(div('mbtn wide', w), 'mute', 'mic');
+    } else {
+      head(w, b);
+      w.rows = div(b.widget === 'mixer' ? 'mix' : 'devs', w);
+      w.rowMap = {};
+    }
+    draw(w);
+    return w;
+  }
+
+  /** Rows of the mixer and the device card are kept and updated in place, so a finger on one is never lost. */
+  /** A row that only half fits is hidden: no half-cut programs or devices at the bottom of the tile. */
+  function clipRows(w) {
+    if (!w.rows) return;
+    var room = w.rows.clientHeight;
+    for (var c = w.rows.firstChild; c; c = c.nextSibling) {
+      var show = !room || c.offsetTop + c.offsetHeight <= room + 1;
+      var v = show ? '' : 'hidden';
+      if (c.style.visibility !== v) c.style.visibility = v;
+    }
+  }
+
+  function syncRows(w, items, make, update) {
+    var keep = {};
+    var order = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var row = w.rowMap[it.k];
+      if (!row) { row = make(it); w.rowMap[it.k] = row; }
+      update(row, it);
+      keep[it.k] = true;
+      order.push(row);
+    }
+    for (var k in w.rowMap) {
+      if (!keep[k]) { var old = w.rowMap[k]; if (old.parentNode) old.parentNode.removeChild(old); delete w.rowMap[k]; }
+    }
+    var same = w.rows.childNodes.length === order.length;
+    for (var j = 0; same && j < order.length; j++) if (w.rows.childNodes[j] !== order[j]) same = false;
+    if (!same) for (var o = 0; o < order.length; o++) w.rows.appendChild(order[o]);
+  }
+
+  function drawVolume(w, b) {
+    var m = live.mixer;
+    var title = b.label || '', sub = '', row = null;
+    if (m && b.target === 'app') {
+      row = findApp(m, b.app);
+      title = title || (row ? row.title : b.app);
+      if (!row) sub = 'şu an ses çıkarmıyor';
+    } else if (m && b.target === 'device') {
+      row = findDev(m.outputs, b.devId, b.device);
+      title = title || shortDev(row ? row.name : b.device).main;
+      if (!row) sub = 'bağlı değil';
+    } else if (m) {
+      row = findDefault(m.outputs);
+      title = title || 'Ana ses';
+      if (row) sub = shortDev(row.name).main;
+    }
+    if (!m) { title = title || titleOf(b); sub = 'Bilgisayardan bekleniyor'; }
+    setText(w.titleEl, title);
+    setText(w.sub, sub);
+    w.className = 'wdg ctl wdg-volume' + (row ? '' : ' off') + (row && row.muted ? ' muted' : '');
+    muteGlyph(w.mute, !!(row && row.muted), false);
+    var v = row ? row.volume : 0;
+    feed(w.sld, v);
+    var shown = w.sld.dragging || w.sld.holdUntil > new Date().getTime() ? w.sld.value : v;
+    if (!row) setVal(w, '—');
+    else if (row.muted) setVal(w, 'Sessiz');
+    else setVal(w, String(shown), '%');
+  }
+
+  function drawMixer(w, b) {
+    var m = live.mixer;
+    setText(w.titleEl, b.label || TYPES.mixer.name);
+    if (!m) { syncRows(w, [], null, null); return; }
+    var main = findDefault(m.outputs);
+    var items = [{ k: 'master', name: 'Ana ses', volume: main ? main.volume : 0, muted: !!(main && main.muted) }];
+    for (var i = 0; i < m.apps.length; i++) {
+      var a = m.apps[i];
+      items.push({ k: 'app:' + a.app.toLowerCase(), name: a.title || a.app, volume: a.volume, muted: a.muted });
+    }
+    syncRows(w, items, function (it) {
+      var row = div('mix-row');
+      row.sld = slider(row, it.k, 'h');
+      var t = div('sld-txt', row.sld);
+      row.name = document.createElement('span');
+      t.appendChild(row.name);
+      row.sld.pct = document.createElement('b');
+      t.appendChild(row.sld.pct);
+      row.mute = ctl(div('mbtn', row), 'mute', it.k);
+      return row;
+    }, function (row, it) {
+      setText(row.name, it.name);
+      row.className = 'mix-row' + (it.k === 'master' ? ' master' : '') + (it.muted ? ' muted' : '');
+      feed(row.sld, it.volume);
+      muteGlyph(row.mute, it.muted, false);
+    });
+  }
+
+  function drawMic(w, b) {
+    var m = live.mixer;
+    var d = m ? findDefault(m.inputs) : null;
+    setText(w.titleEl, b.label || (d ? shortDev(d.name).main : m ? 'Mikrofon yok' : TYPES.mic.name));
+    var muted = !!(d && d.muted);
+    w.className = 'wdg ctl wdg-mic' + (d ? '' : ' off') + (muted ? ' muted' : '');
+    setText(w.mute, !d ? '—' : muted ? '🔇 Kapalı' : '🎙️ Açık');
+    w.mute.className = 'mbtn wide' + (muted ? ' muted' : '');
+    if (w.sld) feed(w.sld, d ? d.volume : 0);
+    drawMeter(w);
+  }
+
+  function drawMeter(w) {
+    var p = live.meter && live.meter.peak > 0 ? live.meter.peak : 0;
+    var muted = w.className.indexOf(' muted') >= 0;
+    w.meter.style.width = (muted ? 0 : Math.min(100, p * 1.6)) + '%'; // speech peaks low: spread it out a little
+    w.dot.className = 'mic-dot' + (!muted && p >= 8 ? ' talk' : '');
+  }
+
+  function drawDevices(w, b) {
+    var m = live.mixer;
+    var show = b.show || 'output';
+    setText(w.titleEl, b.label || (show === 'input' ? 'Mikrofonlar' : show === 'both' ? TYPES.devices.name : 'Ses çıkışı'));
+    var items = [];
+    if (m) {
+      var lists = show === 'both' ? [['outputs', false], ['inputs', true]] : [[show + 's', show === 'input']];
+      for (var l = 0; l < lists.length; l++) {
+        var list = m[lists[l][0]] || [];
+        for (var i = 0; i < list.length; i++) items.push({ k: list[i].id, d: list[i], input: lists[l][1] });
+      }
+    }
+    syncRows(w, items, function (it) {
+      var row = ctl(div('dev-row'), 'dev', it.k);
+      row.icon = div('di', row);
+      var t = div('dt', row);
+      row.main = document.createElement('span');
+      t.appendChild(row.main);
+      row.sub = document.createElement('small');
+      t.appendChild(row.sub);
+      return row;
+    }, function (row, it) {
+      var n = shortDev(it.d.name);
+      setText(row.icon, devIcon(it.d.name, it.input));
+      setText(row.main, n.main);
+      setText(row.sub, n.sub);
+      row.className = 'dev-row' + (it.d['default'] ? ' on' : '') + (it.input ? ' in' : '');
+    });
+    if (!items.length) {
+      if (!w.note) w.note = div('wdg-note', w.rows);
+      setText(w.note, m ? 'Aygıt yok' : 'Bilgisayardan bekleniyor');
+    } else if (w.note) { if (w.note.parentNode) w.note.parentNode.removeChild(w.note); w.note = null; }
+  }
+
+  function drawAudio(w, b) {
+    if (b.widget === 'volume') drawVolume(w, b);
+    else if (b.widget === 'mixer') drawMixer(w, b);
+    else if (b.widget === 'mic') drawMic(w, b);
+    else drawDevices(w, b);
+  }
+
+  /** Only the microphone tiles' level (four times a second while someone talks). */
+  function refreshMeter(root) {
+    var list = (root || document).querySelectorAll('.wdg-mic');
+    for (var i = 0; i < list.length; i++) if (list[i].meter) drawMeter(list[i]);
+  }
+
   /** The inside of an info tile; draw() fills in the numbers. */
   function create(b) {
     if (b.widget === 'media' || b.widget === 'voice') return createLive(b);
+    if (AUDIO[b.widget]) return createAudio(b);
     var w = div('wdg');
     w.deckButton = b;
     var s = spanOf(b);
@@ -369,6 +640,7 @@
     var type = b.widget;
     if (type === 'media') { drawMedia(w, b); return; }
     if (type === 'voice') { drawVoice(w, b); return; }
+    if (AUDIO[type]) { drawAudio(w, b); clipRows(w); return; }
     if (type === 'clock') {
       var d = new Date();
       var day = DAYS[d.getDay()], date = d.getDate() + ' ' + MONTHS[d.getMonth()];
@@ -435,7 +707,7 @@
   }
 
   function squeezeTile(w) {
-    if (w.list || w.mtitle) return; // long names get "…" instead
+    if (w.list || w.mtitle || w.rows || w.mute) return; // long names get "…" instead
     if (w.titleEl) squeeze(w.titleEl, w.headEl, 1, 0.7);
     if (w.val) squeeze(w.val, w.val, 2.5, 1.2);
     if (w.sub) squeeze(w.sub, w.sub, 0.95, 0.7);
@@ -456,8 +728,18 @@
       if (!box || !box.offsetWidth) continue;
       var size = Math.min(box.offsetHeight / 7.4, box.offsetWidth / 8.2);
       if (w.list || w.mtitle) size *= 0.75; // song names and people: smaller text, more of it fits
+      if (w.rows) size = Math.min(box.offsetWidth / 13, box.offsetHeight / 6, 21); // rows of programs or devices
+      // the microphone: name, level light, (level slider), big mute button stacked
+      if (w.deckButton && w.deckButton.widget === 'mic') size = Math.min(box.offsetHeight / (w.sld ? 9.6 : 7), box.offsetWidth / 9);
+      if (w.sld && !w.rows) {
+        // a wide volume tile fills from the left, a tall or square one from the bottom
+        var wide = box.offsetWidth > box.offsetHeight * 1.35;
+        if (w.sld.className.indexOf('whole') >= 0) w.sld.className = 'sld whole ' + (wide ? 'h' : 'v');
+        if (w.sld.value !== undefined) showSlider(w.sld, w.sld.value);
+      }
       w.style.fontSize = Math.max(7, Math.min(46, size)).toFixed(1) + 'px';
       squeezeTile(w);
+      clipRows(w);
     }
   }
 
@@ -473,16 +755,21 @@
     for (var i = 0; i < list.length; i++) if (list[i].deckButton) draw(list[i]);
   }, 1000);
 
-  /** Redraws only the tiles of one kind ('media' or 'voice'). */
+  /** Redraws only the tiles of one kind ('media', 'voice', or 'mixer' for every sound tile, 'meter' for the microphone's level). */
   function refreshKind(root, kind) {
-    var list = (root || document).querySelectorAll('.wdg-' + kind);
+    if (kind === 'meter') { refreshMeter(root); return; }
+    var list = (root || document).querySelectorAll(kind === 'mixer' ? '.wdg.ctl' : '.wdg-' + kind);
     for (var i = 0; i < list.length; i++) if (list[i].deckButton) draw(list[i]);
   }
 
+  /** "Pazartesi, 21 Aralık" */
+  function dateText(d) { return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+
   window.DeckWidgets = {
-    TYPES: TYPES, ORDER: ORDER,
+    TYPES: TYPES, ORDER: ORDER, AUDIO: AUDIO,
     spanOf: spanOf, layout: layout, hasBig: hasBig, transpose: transpose, place: place,
     create: create, draw: draw, refresh: refresh, fitAll: fitAll, add: add, load: load,
-    titleOf: titleOf, setLive: setLive, setCoverBase: setCoverBase, refreshKind: refreshKind
+    titleOf: titleOf, setLive: setLive, setCoverBase: setCoverBase, refreshKind: refreshKind,
+    showSlider: showSlider, holdSlider: holdSlider, dateText: dateText
   };
 })();

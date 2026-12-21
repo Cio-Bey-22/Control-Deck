@@ -49,3 +49,69 @@
 .wdg-mem i { font-style: normal; margin-left: .3em; font-size: .85em; }
 .wdg-note { opacity: .7; white-space: normal; }
 .wdg-voice .wdg-sub { margin-top: .2em; }
+
+/* ---- sound tiles: the finger reaches the sliders and buttons inside (the other tiles let touches through) ---- */
+.wdg.ctl { pointer-events: auto; }
+.wdg.ctl .wdg-head, .wdg.ctl .wdg-val, .wdg.ctl .wdg-sub, .sld-txt { pointer-events: none; }
+.wdg.off { opacity: .6; }
+
+/* a slider: a track with a fill; "v" fills from the bottom, "h" from the left */
+.sld { position: relative; overflow: hidden; border-radius: .55em; background: rgba(255, 255, 255, .1); cursor: pointer; }
+.light .sld { background: rgba(0, 0, 0, .1); }
+.sld-fill { position: absolute; left: 0; bottom: 0; top: 0; width: 0; background: rgba(255, 255, 255, .28); }
+.light .sld-fill { background: rgba(0, 0, 0, .2); }
+.sld.v .sld-fill { top: auto; right: 0; width: auto; height: 0; }
+.muted .sld-fill { background: rgba(255, 255, 255, .12); }
+.sld-txt {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 0 .6em;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  font-size: .9em; font-weight: 600; white-space: nowrap;
+}
+.sld-txt span { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sld-txt b { margin-left: .4em; font-variant-numeric: tabular-nums; opacity: .85; }
+
+.mbtn {
+  -webkit-flex: none; flex: none; width: 2.1em; height: 2.1em; border-radius: .55em; line-height: 2.1em; text-align: center;
+  background: rgba(255, 255, 255, .12); font-size: 1em; cursor: pointer;
+}
+.light .mbtn { background: rgba(0, 0, 0, .1); }
+.mbtn.muted { background: rgba(229, 72, 77, .55); }
+.mbtn.down, .dev-row.down { -webkit-filter: brightness(1.5); filter: brightness(1.5); }
+
+/* one volume: the whole tile is the slider, the text and the mute button sit on top */
+.wdg-volume .sld.whole { position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 0; background: transparent; }
+.wdg-volume .wdg-head { padding-right: 2.4em; }
+.wdg-volume .mbtn { position: absolute; top: .55em; right: .6em; }
+.wdg-volume.muted .wdg-val { font-size: 1.6em; }
+
+/* the mixer: the main volume, then one row per program that plays sound */
+.mix, .devs { margin-top: .5em; position: relative; -webkit-flex: 1; flex: 1; min-height: 0; overflow: hidden; }
+.mix-row { display: -webkit-flex; display: flex; height: 2.1em; margin-bottom: .35em; }
+.mix-row .sld { -webkit-flex: 1; flex: 1; min-width: 0; margin-right: .35em; }
+.mix-row.master .sld-txt { font-weight: 700; }
+
+/* the microphone: speaking light, level, mute */
+.mic-dot { width: .6em; height: .6em; margin-left: .45em; border-radius: 50%; background: rgba(255, 255, 255, .22); -webkit-flex: none; flex: none; }
+.mic-dot.talk { background: #3dd68c; box-shadow: 0 0 .5em #3dd68c; }
+.mic-meter { margin-top: .5em; height: .3em; border-radius: .2em; background: rgba(255, 255, 255, .14); overflow: hidden; position: relative; -webkit-flex: none; flex: none; }
+.mic-meter i { display: block; height: 100%; width: 0; background: #3dd68c; -webkit-transition: width .15s linear; transition: width .15s linear; }
+.wdg-mic .wdg-head { -webkit-flex: none; flex: none; }
+.wdg-mic .sld { height: 2.1em; margin-top: .5em; -webkit-flex: none; flex: none; }
+.wdg-mic .mbtn.wide { width: auto; height: auto; -webkit-flex: 1; flex: 1; min-height: 2.1em; margin-top: .5em; line-height: 1;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+  font-size: 1.15em; font-weight: 700; background: rgba(61, 214, 140, .22); }
+.wdg-mic .mbtn.wide.muted { background: rgba(229, 72, 77, .55); }
+
+/* the device card: tap one to make it the default */
+.dev-row {
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  height: 2.3em; margin-bottom: .3em; padding: 0 .55em; border-radius: .55em;
+  background: rgba(255, 255, 255, .08); cursor: pointer; border: .12em solid transparent;
+}
+.light .dev-row { background: rgba(0, 0, 0, .07); }
+.dev-row.on { background: rgba(61, 214, 140, .2); border-color: rgba(61, 214, 140, .8); }
+.dev-row .di { -webkit-flex: none; flex: none; margin-right: .5em; font-size: 1.1em; pointer-events: none; }
+.dev-row .dt { -webkit-flex: 1; flex: 1; min-width: 0; line-height: 1.1; pointer-events: none; }
+.dev-row .dt span, .dev-row .dt small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-row .dt span { font-weight: 600; }
+.dev-row .dt small { font-size: .75em; opacity: .65; }

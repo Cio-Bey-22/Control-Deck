@@ -18,10 +18,11 @@ const ACTION_TYPES = [
   ['steam', '🎮 Steam hesabına geç'],
   ['discord', '💬 Discord'],
   ['audio', '🎚️ Ses aygıtı, mikrofon, program sesi'],
+  ['system', '⏻ Güç, kilit, ekran'],
 ];
 const STEP_TYPES = ACTION_TYPES.filter(([t]) => t !== 'macro' && t !== 'page').concat([['wait', '⏱️ Bekle']]);
 const TOGGLE_TYPES = ACTION_TYPES.filter(([t]) => t !== 'page');
-const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️' };
+const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️', system: '⏻' };
 const DEFAULT_ACTION = {
   open: () => ({ type: 'open', target: '' }),
   keys: () => ({ type: 'keys', keys: '' }),
@@ -36,13 +37,44 @@ const DEFAULT_ACTION = {
   steam: () => ({ type: 'steam', account: '' }),
   discord: () => ({ type: 'discord', do: 'join', channel: '' }),
   audio: () => ({ type: 'audio', do: 'mic', state: 'toggle' }),
+  system: () => ({ type: 'system', do: 'lock' }),
 };
 const AUDIO_DO = [
   ['mic', 'Mikrofonu sustur (bütün programlarda)'],
   ['output', 'Ses çıkışını değiştir (hoparlör / kulaklık)'],
   ['input', 'Kullanılan mikrofonu değiştir'],
   ['app', 'Bir programın sesi (Spotify, Discord, oyun…)'],
+  ['ptt', 'Bas-konuş (basılı tuttukça mikrofon açık)'],
+  ['panic', 'Acil sessiz (bütün hoparlör ve mikrofonlar)'],
+  ['unpanic', 'Acil sessizi geri al (sadece önceden açık olanlar)'],
+  ['profile', 'Ses profili uygula (Oyun, Film, Toplantı…)'],
 ];
+const AUDIO_HINT = {
+  ptt: 'Panelde butona basılı tuttuğun sürece mikrofon açık kalır; bırakınca önceki hâline döner (kapalıysa yine kapanır). Bağlantı koparsa 3 saniye, en geç 1 dakika sonra kendiliğinden döner.',
+  panic: 'Bilgisayardaki bütün ses çıkışlarını ve mikrofonları bir seferde susturur. İki durumlu buton yapıp 2. durumda "Acil sessizi geri al" seçersen tekrar basınca sadece önceden açık olanlar açılır.',
+  unpanic: 'Acil sessizle kapanan aygıtları geri açar; zaten kapalı olanlara dokunmaz.',
+};
+const SYSTEM_DO = [
+  ['lock', '🔒 Bilgisayarı kilitle'],
+  ['screenoff', '🌑 Ekranları kapat'],
+  ['sleep', '💤 Uyku'],
+  ['hibernate', '🛌 Hazırda beklet'],
+  ['restart', '🔄 Yeniden başlat'],
+  ['shutdown', '⏻ Kapat (hemen)'],
+];
+const SYSTEM_HINT = {
+  lock: 'Windows kilit ekranına geçer (Win+L gibi).',
+  screenoff: 'Bütün monitörler kapanır; fareyi oynatınca ya da bir tuşa basınca açılır. Bilgisayar çalışmaya devam eder.',
+  sleep: 'Bilgisayar uykuya geçer. Uykudayken panel ona ulaşamaz; uyandırmak için bilgisayarın tuşunu, klavyeyi ya da fareyi kullan.',
+  hibernate: 'Açık olan her şey diske yazılır ve bilgisayar kapanır; açınca kaldığın yerden devam eder. Windows\'ta hazırda bekletme açık olmalı.',
+  restart: 'Bilgisayar hemen yeniden başlar; kaydedilmemiş işler kaybolabilir.',
+  shutdown: 'Bilgisayar hemen kapanır; kaydedilmemiş işler kaybolabilir.',
+};
+const POWER = ['sleep', 'hibernate', 'restart', 'shutdown'];
+const IDLE_HOME = [[0, 'Kapalı'], [30, '30 saniye sonra'], [60, '1 dakika sonra'], [120, '2 dakika sonra'], [300, '5 dakika sonra'], [600, '10 dakika sonra']];
+const IDLE_DIM = [[0, 'Kapalı'], [1, '1 dakika sonra'], [2, '2 dakika sonra'], [5, '5 dakika sonra'], [10, '10 dakika sonra'], [30, '30 dakika sonra'], [60, '1 saat sonra']];
+const CLOCK_COLORS = [['warm', 'Sıcak'], ['white', 'Beyaz'], ['red', 'Kırmızı']];
+const VOLUME_TARGET = [['master', 'Ana ses (kullanılan hoparlör / kulaklık)'], ['app', 'Bir programın sesi'], ['device', 'Belirli bir ses çıkışı']];
 const MIC_STATE = [['toggle', 'Her basışta değiştir (sustur / aç)'], ['on', 'Sustur'], ['off', 'Susturmayı kaldır']];
 const APP_DO = [['up', 'Sesini aç'], ['down', 'Sesini kıs'], ['mute', 'Sessize al / aç']];
 const SOUNDPAD_DO = [['play', 'Bir ses çal'], ['stop', 'Çalan sesi durdur'], ['pause', 'Duraklat / devam ettir'], ['random', 'Rastgele bir ses çal']];
@@ -109,6 +141,7 @@ const LIBRARY = [
   ['Klavye', [
     { icon: '⌨️', name: 'Kısayol tuşu', desc: 'Örn. ctrl+shift+m', make: keysBtn('Kısayol', '⌨️', ''), then: 'record' },
     { icon: '✍️', name: 'Yazı yaz', desc: 'Önde olan pencereye', make: () => btn('Yazı', '✍️', { type: 'text', text: '' }), then: 'text' },
+    { icon: '🎮', name: 'Oyun tuşu', desc: 'Tuşa basıldığını görmeyen oyunlar için', make: () => btn('Oyun tuşu', '🎮', { type: 'keys', keys: '', scan: true, hold: 60 }), then: 'record' },
     { icon: '📋', name: 'Kopyala', make: keysBtn('Kopyala', '📋', 'ctrl+c') },
     { icon: '📥', name: 'Yapıştır', make: keysBtn('Yapıştır', '📥', 'ctrl+v') },
     { icon: '↩️', name: 'Geri al', make: keysBtn('Geri Al', '↩️', 'ctrl+z') },
@@ -136,13 +169,28 @@ const LIBRARY = [
     { icon: '🔊', name: 'Program sesini aç', desc: 'Örn. Spotify +10', make: () => btn('Ses +', '🔊', { type: 'audio', do: 'app', app: '', step: 10 }, { color: '#0e7490' }), then: 'pickAudioApp' },
     { icon: '🔉', name: 'Program sesini kıs', desc: 'Örn. oyun −10', make: () => btn('Ses −', '🔉', { type: 'audio', do: 'app', app: '', step: -10 }, { color: '#0e7490' }), then: 'pickAudioApp' },
     { icon: '🔇', name: 'Programı sessize al', make: () => btn('Sessiz', '🔇', { type: 'audio', do: 'app', app: '', mute: 'toggle' }, { color: '#4a5568' }), then: 'pickAudioApp' },
+    { icon: '🎚️', name: 'Ses mikseri', desc: 'Her program için ses çubuğu ve sessiz düğmesi', widget: 'mixer', make: () => ({ widget: 'mixer', span: { w: 2, h: 2 } }) },
+    { icon: '🔊', name: 'Ses çubuğu', desc: 'Ana ses, bir program ya da bir aygıt; parmakla kaydır', widget: 'volume', make: () => ({ widget: 'volume', target: 'master', span: { w: 1, h: 2 } }) },
+    { icon: '🎙️', name: 'Mikrofon kutucuğu', desc: 'Sustur, seviye; konuşunca ışık yanar', widget: 'mic', make: () => ({ widget: 'mic', span: { w: 2, h: 1 } }) },
+    { icon: '🎧', name: 'Ses aygıtları kartı', desc: 'Dokunduğun hoparlör / kulaklık kullanılır', widget: 'devices', make: () => ({ widget: 'devices', show: 'output', span: { w: 2, h: 2 } }) },
+    { icon: '🎙️', name: 'Bas-konuş', desc: 'Basılı tuttukça mikrofon açık', make: () => btn('Bas konuş', '🎙️', { type: 'audio', do: 'ptt' }, { color: '#2f855a' }) },
+    {
+      icon: '🚨', name: 'Acil sessiz', desc: 'Bütün hoparlör ve mikrofonlar; tekrar basınca geri gelir',
+      make: () => btn('Acil sessiz', '🚨', { type: 'audio', do: 'panic' }, { color: '#9b2c2c', toggle: { label: 'Sesi geri aç', icon: '🔊', color: '#2f855a', action: { type: 'audio', do: 'unpanic' } } }),
+    },
+    { icon: '🎛️', name: 'Ses profili', desc: 'Oyun, Film, Toplantı… tek dokunuşla', make: () => btn('Ses profili', '🎛️', { type: 'audio', do: 'profile', name: '' }, { color: '#8e4ec6' }), then: 'pickProfile' },
   ]],
   ['Sistem', [
-    { icon: '🔒', name: 'Bilgisayarı kilitle', make: () => btn('Kilitle', '🔒', { type: 'open', target: 'rundll32.exe', args: 'user32.dll,LockWorkStation' }, { color: '#4a5568' }) },
+    { icon: '🔒', name: 'Bilgisayarı kilitle', make: () => btn('Kilitle', '🔒', { type: 'system', do: 'lock' }, { color: '#4a5568' }) },
+    { icon: '🌑', name: 'Ekranları kapat', desc: 'Fare ya da bir tuşla açılır', make: () => btn('Ekranı kapat', '🌑', { type: 'system', do: 'screenoff' }, { color: '#1f2937' }) },
+    { icon: '💤', name: 'Uyku', desc: 'Basılı tutarak', make: () => btn('Uyku', '💤', { type: 'system', do: 'sleep' }, { color: '#3c3f8f', confirm: true }) },
+    { icon: '🛌', name: 'Hazırda beklet', desc: 'Basılı tutarak', make: () => btn('Hazırda beklet', '🛌', { type: 'system', do: 'hibernate' }, { color: '#3c3f8f', confirm: true }) },
+    { icon: '🔄', name: 'Yeniden başlat', desc: 'Basılı tutarak', make: () => btn('Yeniden başlat', '🔄', { type: 'system', do: 'restart' }, { color: '#b7791f', confirm: true }) },
+    { icon: '⏻', name: 'Bilgisayarı kapat', desc: 'Hemen, basılı tutarak', make: () => btn('Kapat', '⏻', { type: 'system', do: 'shutdown' }, { color: '#9b2c2c', confirm: true }) },
     { icon: '🖥️', name: 'Masaüstünü göster', make: keysBtn('Masaüstü', '🖥️', 'win+d') },
     { icon: '✂️', name: 'Ekran alıntısı', make: keysBtn('Ekran Alıntısı', '✂️', 'win+shift+s') },
     { icon: '📊', name: 'Görev Yöneticisi', make: keysBtn('Görev Yöneticisi', '📊', 'ctrl+shift+esc') },
-    { icon: '⏻', name: 'Bilgisayarı kapat', desc: '1 dk sonra, basılı tutarak', make: () => btn('1 dk sonra kapat', '⏻', { type: 'cmd', command: 'shutdown /s /t 60' }, { color: '#9b2c2c', confirm: true }) },
+    { icon: '⏲️', name: '1 dakika sonra kapat', desc: 'Basılı tutarak; iptal edilebilir', make: () => btn('1 dk sonra kapat', '⏻', { type: 'cmd', command: 'shutdown /s /t 60' }, { color: '#9b2c2c', confirm: true }) },
     { icon: '✋', name: 'Kapatmayı iptal et', make: () => btn('Kapatmayı iptal et', '✋', { type: 'cmd', command: 'shutdown /a' }, { color: '#2f855a' }) },
     { icon: '🖥️', name: 'Komut çalıştır', desc: 'cmd komutu', make: () => btn('Komut', '🖥️', { type: 'cmd', command: '' }), then: 'cmd' },
   ]],
@@ -390,11 +438,21 @@ function clean(data) {
     if (a.enter === false) delete a.enter;
     if (a.hidden === false && a.type !== 'cmd') delete a.hidden;
     if (a.repeat === 1) delete a.repeat;
+    if (a.scan === false) delete a.scan;
     if (Array.isArray(a.steps)) a.steps.forEach(cleanAction);
   };
   const cleanLook = (b) => { for (const k of ['label', 'icon', 'color', 'textColor']) if (!b[k]) delete b[k]; };
+  const panel = out.panel;
+  if (panel && typeof panel === 'object') {
+    if (!panel.idleHome) delete panel.idleHome;
+    if (!panel.idleDim) delete panel.idleDim;
+    if (panel.offlineClock !== false) delete panel.offlineClock;
+    if (panel.night && !panel.night.on && Object.keys(panel.night).length <= 1) delete panel.night;
+    if (!Object.keys(panel).length) delete out.panel;
+  }
   for (const p of out.pages) {
     if (!p.hidden) delete p.hidden;
+    if (!p.stay) delete p.stay;
     p.buttons = p.buttons.map((b) => b || null);
     while (p.buttons.length && !p.buttons[p.buttons.length - 1]) p.buttons.pop();
     for (const b of p.buttons) {
@@ -407,6 +465,7 @@ function clean(data) {
       if (!b.confirm) delete b.confirm;
       if (b.span && (b.span.w || 1) <= 1 && (b.span.h || 1) <= 1) delete b.span;
       cleanAction(b.action);
+      if (b.longPress) cleanAction(b.longPress);
       if (b.toggle) {
         cleanLook(b.toggle);
         if (b.toggle.action) cleanAction(b.toggle.action);
@@ -488,6 +547,8 @@ function normalize(data) {
   d.grid = { columns: clamp(grid.columns, 1, 10, 5), rows: clamp(grid.rows, 1, 8, 3) };
   if (d.sound === undefined) d.sound = true;
   d.style = Object.assign({}, DEFAULT_STYLE, d.style && typeof d.style === 'object' ? d.style : {});
+  if (!d.panel || typeof d.panel !== 'object' || Array.isArray(d.panel)) delete d.panel;
+  else if (d.panel.night && (typeof d.panel.night !== 'object' || Array.isArray(d.panel.night))) delete d.panel.night;
   if (!Array.isArray(d.pages) || !d.pages.length) d.pages = [{ name: 'Ana Sayfa', buttons: [] }];
   d.pages = d.pages.map((p, i) => Object.assign({}, p, {
     name: p && p.name ? String(p.name) : `Sayfa ${i + 1}`,
@@ -524,7 +585,10 @@ async function load(quiet = false) {
   if (st.history) { DeckWidgets.load(st.history); DeckWidgets.refresh($('#grid')); }
   DeckWidgets.setCoverBase('/api/editor/cover?');
   const lv = await api('GET', '/api/editor/live');
-  if (lv.status === 200) { DeckWidgets.setLive('media', lv.media); DeckWidgets.setLive('voice', lv.voice); DeckWidgets.refresh(document); }
+  if (lv.status === 200) {
+    for (const kind of ['media', 'voice', 'mixer', 'meter']) DeckWidgets.setLive(kind, lv[kind]);
+    DeckWidgets.refresh(document);
+  }
 }
 
 async function refreshInfo() {
@@ -547,7 +611,7 @@ function listen() {
     try { DeckWidgets.add(JSON.parse(ev.data)); } catch (e) { return; }
     DeckWidgets.refresh(document);
   });
-  for (const kind of ['media', 'voice']) {
+  for (const kind of ['media', 'voice', 'mixer', 'meter']) {
     es.addEventListener(kind, (ev) => {
       try { DeckWidgets.setLive(kind, JSON.parse(ev.data)); } catch (e) { return; }
       DeckWidgets.refreshKind(document, kind);
@@ -664,6 +728,40 @@ function renderSide() {
   $('#show-bar').checked = st.bar !== false;
   $('#show-tabs').checked = st.tabs !== false;
   $('#sound').checked = S.data.sound !== false;
+  renderPanelOpts();
+}
+
+/** How the phones and tablets behave when nobody touches them (saved in butonlar.json, so every device follows). */
+function renderPanelOpts() {
+  const box = $('#panel-opts');
+  const p = S.data.panel || {};
+  const n = p.night || {};
+  const set = (fn) => edit(() => { S.data.panel = Object.assign({}, S.data.panel); fn(S.data.panel); }, { after: () => { renderPanelOpts(); renderPageHead(); } });
+  const setNight = (fn) => set((q) => { q.night = Object.assign({ on: false, from: '23:00', to: '07:00' }, q.night); fn(q.night); });
+  const time = (key, fallback) => h('input', {
+    type: 'time', class: 'time', value: n[key] || fallback,
+    onchange: (e) => { if (e.target.value) setNight((x) => { x[key] = e.target.value; }); },
+  });
+  const brightVal = h('span', { class: 'val', text: (n.bright || 60) + '%' });
+  const bright = h('input', {
+    type: 'range', class: 'range', min: 10, max: 100, step: 5, value: n.bright || 60,
+    oninput: (e) => edit(() => {
+      S.data.panel = Object.assign({}, S.data.panel);
+      S.data.panel.night = Object.assign({}, S.data.panel.night, { bright: Number(e.target.value) });
+    }, { coalesce: true, after: () => { brightVal.textContent = e.target.value + '%'; } }),
+  });
+  box.replaceChildren(...[
+    check('🌙 Gece ekranı: belli saatlerde karanlık ve büyük saat', !!n.on, (v) => setNight((x) => { x.on = v; })),
+    n.on ? h('div', { class: 'sub-opts' },
+      h('div', { class: 'row' }, time('from', '23:00'), h('span', { class: 'times', text: '–' }), time('to', '07:00')),
+      field('Saatin rengi', seg(CLOCK_COLORS, n.clock || 'warm', (v) => setNight((x) => { x.clock = v; }))),
+      h('div', { class: 'field' }, h('label', { class: 'flabel' }, 'Saatin parlaklığı ', brightVal), bright),
+      hint('Bu saatlerde 15 saniye dokunulmazsa butonlar kaybolur, siyah ekranda saat kalır. Dokununca geri gelir.')) : null,
+    field('Dokunulmazsa ilk sayfaya dön', select(IDLE_HOME.map(([v, t]) => [String(v), t]), String(p.idleHome || 0), (v) => set((q) => { q.idleHome = Number(v); }))),
+    field('Dokunulmazsa ekranı karart', select(IDLE_DIM.map(([v, t]) => [String(v), t]), String(p.idleDim || 0), (v) => set((q) => { q.idleDim = Number(v); }))),
+    check('Bilgisayar kapalıyken saat göster', p.offlineClock !== false, (v) => set((q) => { q.offlineClock = v; })),
+    hint('Bir web sayfası ekran parlaklığını değiştiremez: karartınca ekran siyaha döner. Tablet hiç kilitlenmesin istiyorsan cihazın kendi "Otomatik Kilit" ayarını kapat.'),
+  ].filter(Boolean));
 }
 
 function styleSwatches(el, key, list, fallback) {
@@ -687,6 +785,8 @@ function styleSwatches(el, key, list, fallback) {
 function renderPageHead() {
   $('#page-name').value = curPage().name;
   $('#page-hidden').checked = !!curPage().hidden;
+  $('#page-stay').checked = !!curPage().stay;
+  $('#page-stay-wrap').hidden = !(S.data.panel && S.data.panel.idleHome > 0);
 }
 
 // ---------- squares: big buttons cover several (layout math shared with the iPad, in /widgets.js) ----------
@@ -826,12 +926,14 @@ function renderCell(it) {
     const errs = errorsAt(S.page, i);
     if (errs.length) { key.append(h('div', { class: 'warn', text: '!' })); key.title = errs[0].error; }
     if (b.action) key.append(h('div', { class: 'type', text: TYPE_ICON[b.action.type] || '' }));
+    if (b.longPress) key.append(h('div', { class: 'badge long', text: '••• uzun' }));
     cell.append(key);
   } else if (b) {
     const errs = errorsAt(S.page, i);
     const key = keyNode(b, { alt: S.sel === i && S.tab === 'toggle' });
     if (b.confirm) key.append(h('div', { class: 'badge hold', text: 'BASILI TUT' }));
     if (b.toggle) key.append(h('div', { class: 'badge tgl', text: S.sel === i && S.tab === 'toggle' ? '⇄ 2. durum' : '⇄' }));
+    if (b.longPress) key.append(h('div', { class: 'badge long', text: '••• uzun' }));
     if (errs.length) key.append(h('div', { class: 'warn', text: '!' }));
     key.append(h('div', { class: 'type', text: TYPE_ICON[b.action && b.action.type] || '' }));
     if (errs.length) key.title = errs[0].error;
@@ -1341,9 +1443,13 @@ function addFromLibrary(item) {
     return;
   }
   const page = curPage();
-  // an info tile likes two squares side by side
-  const wide = item.widget && findSpot(page, 2, 1) < gridSize(page).cols * gridSize(page).rows;
-  placeLibrary(item, wide ? findSpot(page, 2, 1) : firstEmpty(page));
+  // an info tile likes two squares side by side (a sound tile its own size), if there is room for it
+  const all = gridSize(page).cols * gridSize(page).rows;
+  const want = item.widget ? (item.make().span || { w: 2, h: 1 }) : null;
+  let at = firstEmpty(page);
+  if (want && findSpot(page, want.w, want.h) < all) at = findSpot(page, want.w, want.h);
+  else if (want && findSpot(page, 2, 1) < all) at = findSpot(page, 2, 1);
+  placeLibrary(item, at);
 }
 
 function placeLibrary(item, index) {
@@ -1352,8 +1458,11 @@ function placeLibrary(item, index) {
   const page = curPage();
   const old = page.buttons[index];
   const b = item.make();
+  const want = b.span;
+  delete b.span;
   if (old && old.span) b.span = copy(old.span); // takes the place of a big button: just as big
-  else if (b.widget && fitsAt(page, index, 2, 1)) b.span = { w: 2, h: 1 };
+  else if (want && fitsAt(page, index, want.w, want.h, old ? index : null)) b.span = want;
+  else if (b.widget && fitsAt(page, index, 2, 1, old ? index : null)) b.span = { w: 2, h: 1 };
   edit(() => { setAt(page.buttons, index, b); S.sel = index; S.tab = b.widget ? 'widget' : 'action'; });
   if (old) toast('Buton değiştirildi (geri almak için Ctrl+Z)');
   if (item.then) requestAnimationFrame(() => runThen(item.then));
@@ -1365,8 +1474,8 @@ function runThen(then) {
   else if (then === 'text') focus('#f-text');
   else if (then === 'cmd') focus('#f-cmd');
   else if (then === 'scene') focus('#f-scene');
-  else if (['pickSound', 'pickSteam', 'pickChannel', 'pickOutput', 'pickAudioApp'].includes(then)) {
-    const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel', pickOutput: 'pick-device', pickAudioApp: 'pick-audio-app' }[then]);
+  else if (['pickSound', 'pickSteam', 'pickChannel', 'pickOutput', 'pickAudioApp', 'pickProfile'].includes(then)) {
+    const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel', pickOutput: 'pick-device', pickAudioApp: 'pick-audio-app', pickProfile: 'pick-profile' }[then]);
     if (b) b.click();
   }
 }
@@ -1442,7 +1551,10 @@ function renderInspector() {
     return;
   }
   if (!b.widget && (!b.action || typeof b.action !== 'object')) b.action = DEFAULT_ACTION.open();
+  const soundTile = !!(b.widget && DeckWidgets.AUDIO[b.widget]);
   if (b.widget && S.tab === 'toggle') S.tab = 'widget';
+  if (S.tab === 'toggle' && isPtt(b.action) && !b.toggle) S.tab = 'action';
+  if (soundTile && S.tab === 'action') S.tab = 'widget'; // a sound tile is all sliders and buttons: nothing else to press
   if (!b.widget && S.tab === 'widget') S.tab = 'action';
 
   const mini = h('div', { class: 'mini-key' });
@@ -1450,9 +1562,10 @@ function renderInspector() {
   const head = h('div', { class: 'insp-head' }, mini,
     h('div', { class: 'insp-title' }, h('b', { text: b.widget ? DeckWidgets.titleOf(b) : b.label || b.icon || 'Buton' }), h('span', { text: `${curPage().name} · ${S.sel + 1}. kare` })),
     h('button', { class: 'ghost icon', text: '✕', title: 'Kapat (Esc)', onclick: deselect }));
-  const tabList = b.widget
+  const tabList = soundTile ? [['widget', '🎚️ Ayarlar'], ['look', '🎨 Görünüş']] : b.widget
     ? [['widget', '📊 Bilgi'], ['look', '🎨 Görünüş'], ['action', '⚡ Basınca' + (b.action ? ' ●' : '')]]
     : [['action', '⚡ Eylem'], ['look', '🎨 Görünüş'], ['toggle', '⇄ İki durum' + (b.toggle ? ' ●' : '')]];
+  if (isPtt(b.action) && !b.toggle) tabList.pop(); // push-to-talk has no second state
   const tabs = h('div', { class: 'itabs' }, tabList.map(([id, text]) =>
     h('button', { class: 'itab' + (S.tab === id ? ' on' : ''), text, onclick: () => { S.tab = id; renderInspector(); renderGrid(); } })));
   const body = h('div', { class: 'insp-body' });
@@ -1529,6 +1642,10 @@ const WIDGET_HINT = {
   clock: 'Telefonun ya da tabletin kendi saati ve tarihi.',
   media: 'Bilgisayarda şu an çalan şarkı ya da video: adı, sanatçısı, kapağı ve ne kadarının çaldığı. Spotify, tarayıcılar (YouTube) ve Windows\'un medya penceresinde görünen her şey.',
   voice: 'Discord\'da girdiğin ses kanalındakiler; konuşanın resminin etrafı yeşil yanar. Discord bağlantısı gerekir (⚙️ Ayarlar → Discord).',
+  volume: 'Parmağınla kaydır: kutucuk ses seviyesi kadar dolar. Sağ üstteki düğme sessize alır. Kare ya da uzun kutucuk aşağıdan yukarı, geniş kutucuk soldan sağa dolar.',
+  mixer: 'Ana ses ve o an ses çıkaran her program için bir çubuk ve sessiz düğmesi. En az 2×2 kare önerilir; sığmayan programlar görünmez.',
+  mic: 'Bilgisayarın mikrofonu: büyük düğme susturur. Bir program (Discord, oyun) mikrofonu kullanırken konuşunca yeşil ışık yanar. 2 kare ya da daha büyükse mikrofon seviyesi çubuğu da çıkar.',
+  devices: 'Bilgisayardaki ses çıkışları ya da mikrofonlar; dokunduğun aygıt kullanılmaya başlar (oyunlar, müzik ve Discord için birlikte). Kullanılan yeşil çerçeveli görünür.',
 };
 
 /** How many squares a button covers: it takes the empty squares to its right and below. */
@@ -1558,12 +1675,45 @@ function widgetTab(body, b) {
     b.widget = type;
     if (type === 'disk') b.drive = b.drive || 'C:';
     else delete b.drive;
+    if (type !== 'volume') { delete b.target; delete b.app; delete b.device; delete b.id; }
+    else b.target = b.target || 'master';
+    if (type === 'devices') b.show = b.show || 'output';
+    else delete b.show;
+    // a sound tile is all sliders and buttons: it has no press action of its own
+    if (DeckWidgets.AUDIO[type]) { delete b.action; delete b.longPress; delete b.confirm; }
   }, { after: rerender }))));
   if (b.widget === 'disk') {
     const drives = S.drives.length ? S.drives : ['C:'];
     body.append(field('Hangi disk?', select(drives.map((d) => [d, d + ' sürücüsü']), b.drive || 'C:', (v) => edit(() => { b.drive = v; }, { after: rerender }))));
   }
+  if (b.widget === 'volume') volumeFields(body, b, rerender);
+  if (b.widget === 'devices') {
+    body.append(field('Neler listelensin?', seg([['output', '🔈 Ses çıkışları'], ['input', '🎙️ Mikrofonlar'], ['both', 'İkisi de']], b.show || 'output',
+      (v) => edit(() => { b.show = v; }, { after: rerender }))));
+  }
   body.append(sizeField(b), hint(WIDGET_HINT[b.widget] || ''));
+}
+
+/** What a volume tile moves: the main volume, one program, or one playback device. */
+function volumeFields(body, b, rerender) {
+  const target = b.target || 'master';
+  body.append(field('Hangi ses?', select(VOLUME_TARGET, target, (v) => edit(() => {
+    b.target = v;
+    delete b.app; delete b.device; delete b.id;
+    if (v === 'app') b.app = '';
+    if (v === 'device') b.device = '';
+  }, { after: rerender }))));
+  if (target === 'app') {
+    body.append(field('Hangi program?', row(
+      h('input', { class: 'mono', value: b.app || '', placeholder: 'Spotify', style: 'flex:1', oninput: (e) => setter(b, 'app')(e.target.value.trim()) }),
+      h('button', { text: '🎚️ Listeden seç', onclick: () => pickAudioApp((p) => edit(() => { b.app = p.app; }, { after: rerender })) }))),
+    hint('Program kapalıyken kutucuk soluk görünür; açıp ses çıkarınca kendiliğinden dolar.'));
+  }
+  if (target === 'device') {
+    body.append(field('Hangi aygıt?', row(
+      h('input', { value: b.device || '', placeholder: 'Aygıtın adı (bir kısmı yeter)', style: 'flex:1', oninput: (e) => edit(() => { b.device = e.target.value; delete b.id; }, { coalesce: true, after: renderGrid }) }),
+      h('button', { text: '🔈 Listeden seç', onclick: () => pickDevice('output', false, (d) => edit(() => { b.device = d.name; b.id = d.id; }, { after: rerender })) }))));
+  }
 }
 
 function libItem(item) {
@@ -1595,9 +1745,31 @@ function actionTab(body, b) {
   const wrap = h('div', { class: 'action' });
   body.append(wrap);
   renderAction(wrap, b.action, { button: b, root: true });
+  const ptt = isPtt(b.action);
   body.append(
     h('h2', { text: 'Güvenlik' }),
-    check('Yanlışlıkla basılmasın: çalışması için basılı tutulsun', b.confirm, (v) => edit(() => { b.confirm = v; }, { after: renderGrid })));
+    check('Yanlışlıkla basılmasın: çalışması için basılı tutulsun', b.confirm && !ptt,
+      (v) => edit(() => { if (v) b.confirm = true; else delete b.confirm; }, { after: () => { renderGrid(); renderInspector(); } }), !!b.longPress || ptt));
+  if (b.longPress) body.append(hint('Uzun basma açıkken "basılı tutulsun" kullanılamaz.'));
+  if (!ptt) longPressSection(body, b);
+}
+
+const isPtt = (a) => !!a && a.type === 'audio' && a.do === 'ptt';
+
+/** A half-second hold runs another action (tap: the button's action). */
+function longPressSection(body, b) {
+  const rerender = () => { renderInspector(); renderGrid(); };
+  body.append(
+    h('h2', { text: 'Uzun basınca' }),
+    check('Yarım saniye basılı tutunca başka bir eylem çalışsın', !!b.longPress, (v) => edit(() => {
+      if (v) b.longPress = DEFAULT_ACTION.keys();
+      else delete b.longPress;
+    }, { after: rerender }), !!b.confirm));
+  if (b.confirm) { body.append(hint('"Basılı tutulsun" açıkken uzun basma kullanılamaz.')); return; }
+  if (!b.longPress) return;
+  const wrap = h('div', { class: 'action' });
+  body.append(wrap, hint('Dokununca yukarıdaki eylem, basılı tutunca bu çalışır. Panelde butonun köşesinde ••• görünür.'));
+  renderAction(wrap, b.longPress, { long: true });
 }
 
 function lookTab(body, b) {
@@ -1757,11 +1929,12 @@ function renderAction(wrap, a, opts = {}) {
   const types = opts.step ? STEP_TYPES : opts.toggle ? TOGGLE_TYPES : ACTION_TYPES;
   const typeSelect = select(types, a.type, (v) => edit(() => resetAction(a, v), { after: rerender }));
   const body = h('div', { class: 'fields' });
-  wrap.replaceChildren(opts.step ? typeSelect : field('Basınca ne yapsın?', typeSelect), body);
+  wrap.replaceChildren(opts.step ? typeSelect : field(opts.long ? 'Basılı tutunca ne yapsın?' : 'Basınca ne yapsın?', typeSelect), body);
   if (opts.step) typeSelect.style.cssText = 'width: 100%; margin-bottom: 8px';
   const builders = {
     open: openFields, keys: keysFields, media: mediaFields, text: textFields, cmd: cmdFields, macro: macroFields, page: pageFields,
     obs: obsFields, wait: waitFields, soundpad: soundpadFields, steam: steamFields, discord: discordFields, audio: audioFields,
+    system: systemFields,
   };
   const build = builders[a.type];
   if (build) build(body, a, Object.assign({}, opts, { rerender }));
@@ -1838,6 +2011,7 @@ function keysFields(body, a, opts) {
   })));
   body.append(
     field('Tuşlar', row(inp, recordBtn), chips, status),
+    check('🎮 Oyun modu: tuşları donanım koduyla gönder (oyun tuşa basıldığını görmüyorsa)', !!a.scan, (v) => setter(a, 'scan')(v || undefined)),
     h('details', { class: 'more' }, h('summary', { text: 'Gelişmiş' }),
       field('Kaç kez basılsın', number(a.repeat || 1, 1, 50, (v) => setter(a, 'repeat')(v === 1 ? undefined : v))),
       field('Tuşlar ne kadar basılı tutulsun (ms)', number(a.hold === undefined ? 40 : a.hold, 0, 2000, (v) => setter(a, 'hold')(v === 40 ? undefined : v)),
@@ -2165,14 +2339,35 @@ async function pickChannel(onPick) {
 
 function audioFields(body, a, opts) {
   const what = a.do || 'mic';
-  body.append(field('Ne yapılsın?', select(AUDIO_DO, what, (v) => edit(() => {
+  // push-to-talk works while the button is held: only as a button's own action
+  const list = opts.root ? AUDIO_DO : AUDIO_DO.filter(([d]) => d !== 'ptt' || d === what);
+  body.append(field('Ne yapılsın?', select(list, what, (v) => edit(() => {
     resetAction(a, 'audio');
     a.do = v;
     if (v === 'mic') a.state = 'toggle';
     else delete a.state;
     if (v === 'output' || v === 'input') a.device = '';
     if (v === 'app') { a.app = ''; a.step = 10; }
-  }, { after: opts.rerender }))));
+    if (v === 'profile') a.name = '';
+    if (v === 'ptt' && opts.button) { delete opts.button.confirm; delete opts.button.longPress; delete opts.button.toggle; }
+  }, { after: () => { opts.rerender(); if (opts.button) renderInspector(); } }))));
+
+  if (AUDIO_HINT[what]) { body.append(hint(AUDIO_HINT[what])); return; }
+
+  if (what === 'profile') {
+    const b = opts.button;
+    const pick = () => pickProfile((name) => edit(() => {
+      a.name = name;
+      if (isNewLabel(b, 'Ses profili')) b.label = name;
+    }, { after: afterPick(opts) }));
+    body.append(
+      field('Hangi profil?', row(
+        h('input', { value: a.name || '', placeholder: 'Oyun', style: 'flex:1', oninput: (e) => setter(a, 'name')(e.target.value) }),
+        h('button', { id: rootId(opts, 'pick-profile'), text: '🎛️ Listeden seç', onclick: pick }))),
+      hint('Profil, kaydettiğin andaki hoparlörü / kulaklığı, mikrofonu, ses seviyelerini ve programların sesini geri getirir. Profiller ⚙️ Ayarlar → Ses profilleri bölümünde kaydedilir.'),
+      h('button', { class: 'ghost', text: '⚙️ Profilleri düzenle', onclick: () => openSettings('profiles') }));
+    return;
+  }
 
   if (what === 'mic') {
     body.append(field('Nasıl?', select(MIC_STATE, a.state || 'toggle', (v) => setter(a, 'state')(v))),
@@ -2231,6 +2426,28 @@ function audioFields(body, a, opts) {
   }
 }
 
+function systemFields(body, a, opts) {
+  const what = a.do || 'lock';
+  body.append(field('Ne yapılsın?', select(SYSTEM_DO, what, (v) => edit(() => {
+    a.do = v;
+    // power: hold to confirm, so a stray tap never turns the PC off
+    if (opts.button && POWER.includes(v) && !opts.button.longPress) opts.button.confirm = true;
+  }, { after: () => { opts.rerender(); if (opts.button) renderInspector(); } }))),
+  hint(SYSTEM_HINT[what] || ''));
+  if (POWER.includes(what) && opts.button && !opts.button.confirm) body.append(h('p', { class: 'hint bad', text: '⚠ Yanlışlıkla basılmasın diye aşağıdan "basılı tutulsun"u aç.' }));
+}
+
+async function pickProfile(onPick) {
+  const { body, close } = openModal('🎛️ Ses profili seç');
+  const list = h('div', { class: 'app-list' }, h('div', { class: 'pad hint', text: 'Yükleniyor…' }));
+  body.append(list);
+  const r = await api('GET', '/api/editor/audio/profiles');
+  const names = Object.keys(r.profiles || {});
+  list.replaceChildren(...names.map((n) => h('button', { class: 'app', onclick: () => { close(); onPick(n); } }, h('span', { class: 'app-name', text: '🎛️ ' + n }))));
+  if (!names.length) list.append(h('div', { class: 'pad hint', text: 'Henüz kayıtlı ses profili yok' }));
+  body.append(h('button', { class: 'primary', style: 'margin-top:10px', text: '⚙️ Ayarlar → Ses profilleri', onclick: () => { close(); openSettings('profiles'); } }));
+}
+
 async function pickDevice(flow, second, onPick) {
   const what = flow === 'output' ? (second ? '🔈 İkinci ses çıkışını seç' : '🔈 Ses çıkışı seç') : (second ? '🎙️ İkinci mikrofonu seç' : '🎙️ Mikrofon seç');
   const { body, close } = openModal(what);
@@ -2271,6 +2488,10 @@ function testButton(b) {
     title: 'Bu butonu şimdi bilgisayarda çalıştır',
     onclick: async () => {
       const a = S.tab === 'toggle' && b.toggle && b.toggle.action ? b.toggle.action : b.action;
+      if (a && a.type === 'system') {
+        const what = (SYSTEM_DO.find(([d]) => d === a.do) || ['', a.do])[1];
+        if (!confirm(`Bu bilgisayarda şimdi gerçekten çalışacak: ${what}\n\nDevam edilsin mi?`)) return;
+      }
       el.disabled = true;
       if (needsFocus(a)) {
         for (let s = 3; s > 0; s--) {
@@ -2536,6 +2757,47 @@ async function openSettings(focusOn) {
     dcStatus,
     hint('Secret ve Discord izni sadece bu bilgisayarda (ayarlar.json) durur; telefona gönderilmez. Butonların çalışması için Discord uygulaması açık olmalı.'));
 
+  // sound profiles: how the sound is now, under a name; a button brings it back
+  const profList = h('div', { class: 'prof-list' }, h('p', { class: 'hint', text: 'Yükleniyor…' }));
+  const profName = h('input', { placeholder: 'Profil adı (örn. Oyun)', maxLength: 40, style: 'flex:1' });
+  const profileCall = async (req, okText) => {
+    const res = await api('POST', '/api/editor/audio/profiles', req);
+    drawProfiles(res.profiles || {});
+    if (res.ok) toast(okText);
+    else toast(res.error || 'Olmadı', true);
+    return res.ok;
+  };
+  const drawProfiles = (profiles) => {
+    const names = Object.keys(profiles);
+    profList.replaceChildren(...(names.length ? names.map((name) => {
+      const pr = profiles[name];
+      const bits = [];
+      if (pr.output) bits.push(`🔈 ${pr.output.name} %${pr.output.volume}${pr.output.muted ? ' (sessiz)' : ''}`);
+      if (pr.input) bits.push(`🎙️ ${pr.input.name}${pr.input.muted ? ' (kapalı)' : ''}`);
+      const apps = Object.keys(pr.apps || {}).length;
+      if (apps) bits.push(`${apps} programın sesi`);
+      return h('div', { class: 'prof' },
+        h('div', { class: 'grow' }, h('b', { text: '🎛️ ' + name }), h('div', { class: 'hint', text: bits.join(' · ') || 'boş' })),
+        h('button', { text: '▶ Uygula', title: 'Bu profili şimdi bu bilgisayarda uygula', onclick: () => profileCall({ apply: name }, `"${name}" uygulandı ✓`) }),
+        h('button', {
+          class: 'ghost', text: '⟳ Güncelle', title: 'Şu anki ses ayarlarını bu profile kaydet',
+          onclick: () => { if (confirm(`"${name}" profili şu anki ses ayarlarıyla değişsin mi?`)) profileCall({ save: name }, `"${name}" güncellendi ✓`); },
+        }),
+        h('button', { class: 'ghost', text: '✕', title: 'Sil', onclick: () => { if (confirm(`"${name}" profili silinsin mi?`)) profileCall({ remove: name }, 'Profil silindi'); } }));
+    }) : [h('p', { class: 'hint', text: 'Henüz profil yok.' })]));
+  };
+  api('GET', '/api/editor/audio/profiles').then((res) => drawProfiles(res.profiles || {}));
+  const saveProfile = async () => {
+    const name = profName.value.trim();
+    if (await profileCall({ save: name }, `"${name}" kaydedildi ✓ Şimdi bir butona "Ses profili" eylemi olarak ekleyebilirsin.`)) profName.value = '';
+  };
+  profName.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveProfile(); });
+  const profSec = section('Ses profilleri',
+    hint('Sesi istediğin gibi ayarla (hoparlör ya da kulaklık, mikrofon, ses seviyeleri, programların sesi), sonra bir ad verip kaydet. "Ses profili" butonu hepsini tek dokunuşla geri getirir.'),
+    profList,
+    row(profName, h('button', { class: 'primary', text: '💾 Şimdiki hâli kaydet', onclick: saveProfile })),
+    hint('Profiller sadece bu bilgisayarda (ayarlar.json) durur.'));
+
   // backups and files
   const backupList = h('ul', { class: 'backup-list' }, h('li', { class: 'hint', text: 'Yükleniyor…' }));
   api('GET', '/api/editor/backups').then((res) => {
@@ -2562,7 +2824,11 @@ async function openSettings(focusOn) {
       h('label', { class: 'upload', title: 'Dışa aktarılmış bir dosyayı yükle' }, '⬆ İçe aktar', importInput),
       h('button', { class: 'ghost', text: '📂 Veri klasörü', title: S.info.dataDir || '', onclick: openDataFolder })));
 
-  body.replaceChildren(appSec, pinSec, obsSec, dcSec, filesSec);
+  body.replaceChildren(appSec, pinSec, profSec, obsSec, dcSec, filesSec);
+  if (focusOn === 'profiles') {
+    profSec.scrollIntoView({ block: 'start' });
+    profName.focus();
+  }
   if (focusOn === 'discord') {
     dcSec.scrollIntoView({ block: 'start' });
     (dc.clientId ? dcConnect : dcId).focus();
@@ -2634,6 +2900,10 @@ $('#gap').addEventListener('input', (e) => edit(() => { S.data.style.gap = Numbe
 $('#show-bar').addEventListener('change', (e) => edit(() => { S.data.style.bar = e.target.checked; }, { after: renderGrid }));
 $('#show-tabs').addEventListener('change', (e) => edit(() => { S.data.style.tabs = e.target.checked; }, { after: renderGrid }));
 $('#sound').addEventListener('change', (e) => edit(() => { S.data.sound = e.target.checked; }, { after: null }));
+$('#page-stay').addEventListener('change', (e) => edit(() => {
+  if (e.target.checked) curPage().stay = true;
+  else delete curPage().stay;
+}, { after: null }));
 $('#page-hidden').addEventListener('change', (e) => edit(() => {
   if (e.target.checked) curPage().hidden = true;
   else delete curPage().hidden;
