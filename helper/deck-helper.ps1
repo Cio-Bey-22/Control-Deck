@@ -669,13 +669,13 @@ public static class DeckAudio {
         return Pct(p);
     }
 
-    /** Emergency mute: every playback and recording device. Returns the ones that were on, so only those come back. */
-    public static string Panic() {
+    /** Emergency mute: every playback and recording device (or only the microphones). Returns the ones that were on, so only those come back. */
+    public static string Panic(bool onlyInputs) {
         StringBuilder b = new StringBuilder("{");
         for (int flow = 0; flow < 2; flow++) {
             b.Append(flow == RENDER ? "\"outputs\":[" : ",\"inputs\":[");
             bool first = true;
-            foreach (Dev d in List(flow)) {
+            if (!(onlyInputs && flow == RENDER)) foreach (Dev d in List(flow)) {
                 try {
                     IAudioEndpointVolume ev = Volume(d.D);
                     bool m;
@@ -702,6 +702,130 @@ public static class DeckAudio {
 }
 '@
 
+# Which program is in front, and which programs use the microphone or the camera. Compiled on first use only.
+$watchSource = @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32;
+
+public static class DeckWatch {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int max);
+    delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder name, ref uint size);
+
+    public static string Q(string s) {
+        StringBuilder b = new StringBuilder("\"");
+        foreach (char c in s ?? "") {
+            if (c == '"' || c == '\\') b.Append('\\').Append(c);
+            else if (c < ' ') b.Append("\\u").Append(((int)c).ToString("x4"));
+            else b.Append(c);
+        }
+        return b.Append('"').ToString();
+    }
+
+    static string PathOf(uint pid) {
+        IntPtr h = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION: also works for programs run as administrator
+        if (h == IntPtr.Zero) return "";
+        try {
+            StringBuilder b = new StringBuilder(1024);
+            uint n = 1024;
+            return QueryFullProcessImageName(h, 0, b, ref n) ? b.ToString() : "";
+        } finally { CloseHandle(h); }
+    }
+
+    /** The program in front: { exe (no .exe), path, title, steam: the running Steam game's number or 0 }. */
+    public static string Front() {
+        IntPtr w = GetForegroundWindow();
+        string path = "", title = "";
+        if (w != IntPtr.Zero) {
+            uint pid;
+            GetWindowThreadProcessId(w, out pid);
+            path = PathOf(pid);
+            // Store apps sit inside a frame window that belongs to another process
+            if (path.EndsWith("\\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase)) {
+                uint inner = 0;
+                EnumChildWindows(w, delegate (IntPtr c, IntPtr l) {
+                    uint p;
+                    GetWindowThreadProcessId(c, out p);
+                    if (p != pid) { inner = p; return false; }
+                    return true;
+                }, IntPtr.Zero);
+                if (inner != 0) path = PathOf(inner);
+            }
+            StringBuilder t = new StringBuilder(300);
+            GetWindowText(w, t, 300);
+            title = t.ToString();
+        }
+        int steam = 0;
+        try {
+            object v = Registry.GetValue("HKEY_CURRENT_USER\\Software\\Valve\\Steam", "RunningAppID", 0);
+            if (v is int) steam = (int)v;
+        } catch (Exception) { }
+        string exe = path == "" ? "" : Path.GetFileNameWithoutExtension(path);
+        return "{\"exe\":" + Q(exe) + ",\"path\":" + Q(path) + ",\"title\":" + Q(title) + ",\"steam\":" + steam + "}";
+    }
+
+    // Windows writes down which program uses the microphone / camera: "LastUsedTimeStop" is 0 while it is being used
+    static void Collect(RegistryKey k, bool packaged, List<string> found) {
+        if (k == null) return;
+        foreach (string name in k.GetSubKeyNames()) {
+            if (name == "NonPackaged") continue;
+            using (RegistryKey a = k.OpenSubKey(name)) {
+                if (a == null) continue;
+                object start = a.GetValue("LastUsedTimeStart"), stop = a.GetValue("LastUsedTimeStop");
+                if (!(start is long) || !(stop is long) || (long)start == 0 || (long)stop != 0) continue;
+                string app = packaged ? name.Split('_')[0] : name.Substring(name.LastIndexOf('#') + 1);
+                if (!found.Contains(app)) found.Add(app);
+            }
+        }
+    }
+
+    static string Using(string what) {
+        List<string> found = new List<string>();
+        string root = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\" + what;
+        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(root)) Collect(k, true, found);
+        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(root + "\\NonPackaged")) Collect(k, false, found);
+        StringBuilder b = new StringBuilder("[");
+        foreach (string f in found) { if (b.Length > 1) b.Append(','); b.Append(Q(f)); }
+        return b.Append(']').ToString();
+    }
+
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
+
+    /** Programs with an open window, for picking one: [{ exe, title }]. */
+    public static string Windows() {
+        List<string> seen = new List<string>();
+        StringBuilder b = new StringBuilder("[");
+        EnumWindows(delegate (IntPtr w, IntPtr l) {
+            if (!IsWindowVisible(w)) return true;
+            StringBuilder t = new StringBuilder(300);
+            if (GetWindowText(w, t, 300) == 0) return true;
+            uint pid;
+            GetWindowThreadProcessId(w, out pid);
+            string exe = Path.GetFileNameWithoutExtension(PathOf(pid));
+            if (exe == "" || seen.Contains(exe.ToLowerInvariant())) return true;
+            seen.Add(exe.ToLowerInvariant());
+            if (b.Length > 1) b.Append(',');
+            b.Append("{\"exe\":" + Q(exe) + ",\"title\":" + Q(t.ToString()) + "}");
+            return true;
+        }, IntPtr.Zero);
+        return b.Append(']').ToString();
+    }
+
+    /** { mic: [programs using a microphone now], cam: [programs using a camera now] } */
+    public static string InUse() { return "{\"mic\":" + Using("microphone") + ",\"cam\":" + Using("webcam") + "}"; }
+}
+'@
+
 # "Now playing": what Windows shows in its media flyout (Spotify, browsers, players). Loaded on first use.
 $script:mediaManager = $null
 function Wait-WinRt($op, [Type]$type) {
@@ -709,7 +833,7 @@ function Wait-WinRt($op, [Type]$type) {
     if (-not $task.Wait(3000)) { throw 'timeout' }
     $task.Result
 }
-function Get-NowPlaying([string]$known) {
+function Open-Media {
     if (-not $script:mediaManager) {
         Add-Type -AssemblyName System.Runtime.WindowsRuntime
         $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
@@ -721,7 +845,22 @@ function Get-NowPlaying([string]$known) {
         $script:asStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [Type[]]@([Windows.Storage.Streams.IInputStream]))
         $script:mediaManager = Wait-WinRt ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
     }
+}
+# The chosen player ($want: its app id); otherwise the one Windows shows, or one that really plays while that one is paused.
+function Get-MediaSession([string]$want) {
+    Open-Media
+    $all = @($script:mediaManager.GetSessions())
+    if ($want) {
+        foreach ($x in $all) { if ($x.SourceAppUserModelId -eq $want) { return $x } }
+    }
     $s = $script:mediaManager.GetCurrentSession()
+    if ($s -and [string]$s.GetPlaybackInfo().PlaybackStatus -eq 'Playing') { return $s }
+    foreach ($x in $all) { if ([string]$x.GetPlaybackInfo().PlaybackStatus -eq 'Playing') { return $x } }
+    if ($s) { return $s }
+    if ($all.Count) { return $all[0] }
+}
+function Get-NowPlaying([string]$known, [string]$want) {
+    $s = Get-MediaSession $want
     if (-not $s) { return '{"none":true}' }
     $p = Wait-WinRt ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     $info = $s.GetPlaybackInfo()
@@ -737,6 +876,10 @@ function Get-NowPlaying([string]$known) {
         playing = $playing
         pos = [Math]::Round($pos, 1)
         dur = [Math]::Round($tl.EndTime.TotalSeconds, 1)
+        seek = [bool]$info.Controls.IsPlaybackPositionEnabled
+        shuffle = $info.IsShuffleActive
+        repeat = [string]$info.AutoRepeatMode
+        sources = @($script:mediaManager.GetSessions() | ForEach-Object { [string]$_.SourceAppUserModelId } | Select-Object -Unique)
     }
     $r.key = "$($r.app)|$($r.title)|$($r.artist)"
     if ($r.key -ne $known -and $p.Thumbnail) {
@@ -750,6 +893,27 @@ function Get-NowPlaying([string]$known) {
         } catch { }
     }
     ConvertTo-Json -InputObject $r -Compress
+}
+
+# Play / pause, next, previous, a position in the song, shuffle, repeat: for the chosen player only.
+function Set-Media([string]$what, [string]$want, [double]$value) {
+    $s = Get-MediaSession $want
+    if (-not $s) { throw 'no-media' }
+    $op = switch ($what) {
+        'toggle' { $s.TryTogglePlayPauseAsync() }
+        'next' { $s.TrySkipNextAsync() }
+        'prev' { $s.TrySkipPreviousAsync() }
+        'pause' { $s.TryPauseAsync() }
+        'seek' { $s.TryChangePlaybackPositionAsync([long]($value * 10000000)) }
+        'shuffle' { $s.TryChangeShuffleActiveAsync(-not [bool]$s.GetPlaybackInfo().IsShuffleActive) }
+        'repeat' {
+            $now = [string]$s.GetPlaybackInfo().AutoRepeatMode
+            $next = if ($now -eq 'None' -or -not $now) { 'List' } elseif ($now -eq 'List') { 'Track' } else { 'None' }
+            $s.TryChangeAutoRepeatModeAsync([Windows.Media.MediaPlaybackAutoRepeatMode]$next)
+        }
+        default { throw "unknown media command: $what" }
+    }
+    if (-not (Wait-WinRt $op ([bool]))) { throw 'media-refused' }
 }
 
 function Send-Reply([string]$id, [string]$status, [string]$message) {
@@ -803,7 +967,7 @@ while ($true) {
                     'endpoint' { $out = [DeckAudio]::EndpointSet($flow, [string]$m.id, [int]$m.level, [int]$m.mute) }
                     'snapshot' { $out = [DeckAudio]::Snapshot() }
                     'meter' { $out = [string][DeckAudio]::MicPeak() }
-                    'panic' { $out = [DeckAudio]::Panic() }
+                    'panic' { $out = [DeckAudio]::Panic([bool]$m.inputs) }
                     'unmute' {
                         [DeckAudio]::Unmute(0, [string[]]@($m.outputs | Where-Object { $_ }))
                         [DeckAudio]::Unmute(1, [string[]]@($m.inputs | Where-Object { $_ }))
@@ -812,7 +976,12 @@ while ($true) {
                 }
             }
             'power' { [DeckPower]::Run([string]$m.op) }
-            'nowplaying' { $out = Get-NowPlaying ([string]$m.known) }
+            'nowplaying' { $out = Get-NowPlaying ([string]$m.known) ([string]$m.want) }
+            'mediactl' { Set-Media ([string]$m.op) ([string]$m.want) ([double]$m.value) }
+            'watch' {
+                if (-not ('DeckWatch' -as [type])) { Add-Type -TypeDefinition $watchSource }
+                $out = switch ([string]$m.op) { 'inuse' { [DeckWatch]::InUse() } 'windows' { [DeckWatch]::Windows() } default { [DeckWatch]::Front() } }
+            }
             'ping' { }
             default { throw "unknown command: $($m.cmd)" }
         }

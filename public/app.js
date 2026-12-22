@@ -35,6 +35,8 @@
     offlineSince: Date.now(),
     wakeUntil: 0,   // the PC's clock was tapped away: show the buttons for a while
     rest: '',       // '', 'night', 'dim' or 'offline': what covers the buttons now
+    rule: '',       // the page a rule on the PC wants now ('': none)
+    ruleBack: '',   // the page to go back to when no rule is true any more
     appVersion: ''  // the Control Deck version this panel came from; a new one reloads the panel
   };
 
@@ -82,6 +84,7 @@
       // Control Deck was updated on the PC: load its new panel (no need to close and reopen the app)
       if (state.appVersion && r.app && r.app !== state.appVersion) { location.reload(); return; }
       if (r.app) state.appVersion = r.app;
+      DeckWidgets.setClock(r.now);
       if (r.panel) { savedPanel = r.panel; storeSet(PANEL_KEY, JSON.stringify(r.panel)); }
       var oldName = state.config && state.config.pages[state.page] ? state.config.pages[state.page].name : null;
       state.config = r;
@@ -97,7 +100,9 @@
       render(false);
       fullscreenHint();
       if (hasWidgets(r)) loadStats();
-      if (hasWidgets(r, true)) loadLive();
+      if (hasWidgets(r, true) || (r.panel && r.panel.dcbar)) loadLive();
+      drawStrip();
+      followRule(r.rule || '');
       if (r.error) toast(r.error, true);
       connectEvents();
     }, function () {
@@ -130,7 +135,7 @@
       try { d = JSON.parse(ev.data); } catch (e) { return; }
       if (d.app && state.appVersion && d.app !== state.appVersion) location.reload();
     });
-    es.addEventListener('ping', function () { state.lastEvent = Date.now(); });
+    es.addEventListener('ping', function (ev) { state.lastEvent = Date.now(); DeckWidgets.setClock(Number(ev.data)); });
     es.addEventListener('config', function (ev) {
       var d = {};
       try { d = JSON.parse(ev.data); } catch (e) { /* ignore */ }
@@ -143,7 +148,23 @@
       var d = null;
       try { d = JSON.parse(ev.data); } catch (e) { return; }
       DeckWidgets.add(d);
-      DeckWidgets.refresh(grid);
+      DeckWidgets.refresh(grid, true);
+    });
+    // news for one of the richer tiles (games, OBS, lyrics…)
+    es.addEventListener('tile', function (ev) {
+      var d = null;
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      DeckWidgets.setTile(d.k, d.d);
+      DeckWidgets.refreshTile(grid, d.k);
+    });
+    // a rule on the PC wants another page (a game opened, music plays…)
+    es.addEventListener('goto', function (ev) {
+      try { followRule(JSON.parse(ev.data).page || ''); } catch (e) { /* ignore */ }
+    });
+    // my own microphone and sound in Discord, for the strip at the bottom
+    es.addEventListener('dcset', function (ev) {
+      try { state.dcset = JSON.parse(ev.data); } catch (e) { return; }
+      drawStrip();
     });
     // what's playing and who is in my Discord voice channel
     es.addEventListener('media', function (ev) {
@@ -153,6 +174,7 @@
     es.addEventListener('voice', function (ev) {
       try { DeckWidgets.setLive('voice', JSON.parse(ev.data)); } catch (e) { return; }
       DeckWidgets.refreshKind(grid, 'voice');
+      drawStrip();
     });
     // sound devices and programs with their volume; how loud the microphone is
     es.addEventListener('mixer', function (ev) {
@@ -386,11 +408,12 @@
 
   /** Info tiles that need system info (or, with live, the ones for what's playing and the voice channel). */
   function hasWidgets(cfg, live) {
+    function isLive(w) { return !!LIVE_TILES[w] || !!DeckWidgets.EXT[w]; }
     for (var p = 0; p < cfg.pages.length; p++) {
       var list = cfg.pages[p].buttons;
       for (var i = 0; i < list.length; i++) {
         var w = list[i] && list[i].widget;
-        if (w && w !== 'clock' && !!LIVE_TILES[w] === !!live) return true;
+        if (w && w !== 'clock' && isLive(w) === !!live) return true;
       }
     }
     return false;
@@ -404,7 +427,10 @@
       DeckWidgets.setLive('voice', r.voice);
       DeckWidgets.setLive('mixer', r.mixer);
       DeckWidgets.setLive('meter', r.meter);
+      DeckWidgets.setTiles(r.tiles);
+      state.dcset = r.dcset;
       DeckWidgets.refresh(grid);
+      drawStrip();
     }, function () { /* news comes with the next change anyway */ });
   }
 
@@ -490,11 +516,36 @@
       for (var i = 0; i < pages.length; i++) if (pages[i].name.toLocaleLowerCase('tr').trim() === want) next = i;
     }
     if (next < 0) { toast('Sayfa bulunamadı: ' + target, true); return; }
+    showPage(next);
+  }
+
+  function showPage(next) {
+    var pages = state.config.pages;
     if (next === state.page) return;
     if (pages[next].hidden) state.trail.push(pages[state.page].name); // into a folder: remember the way back
     else state.trail = [];
     state.page = next;
     render(true);
+  }
+
+  /** A rule became true (name: its page) or none is any more (''): show that page, afterwards the one from before. */
+  function followRule(name) {
+    if (name === state.rule || !state.config) return;
+    if (state.press || state.ctl || state.ptt) { setTimeout(function () { followRule(name); }, 400); return; } // not under a finger
+    var pages = state.config.pages;
+    var was = state.rule;
+    state.rule = name;
+    if (name) {
+      var i = indexOfPage(name);
+      if (i < 0 || i === state.page) return;
+      if (!state.ruleBack) state.ruleBack = pages[state.page].name;
+      showPage(i);
+    } else {
+      var back = indexOfPage(state.ruleBack);
+      state.ruleBack = '';
+      // moved on by hand in the meantime: stay there
+      if (back >= 0 && pages[state.page].name === was) { state.trail = []; state.page = back; render(true); }
+    }
   }
 
   function goBack() {
@@ -515,10 +566,10 @@
     return null;
   }
 
-  /** A slider, mute button or device row inside a sound tile. */
-  function ctlFrom(node) {
+  /** A slider, mute button or device row inside a tile; with attr 'data-scroll' the list around it that scrolls. */
+  function ctlFrom(node, attr) {
     while (node && node !== grid) {
-      if (node.getAttribute && node.getAttribute('data-ctl')) return node;
+      if (node.getAttribute && node.getAttribute(attr || 'data-ctl')) return node;
       node = node.parentNode;
     }
     return null;
@@ -532,7 +583,9 @@
   // touch and mouse both come here
   function touchStart(target, x, y) {
     var c = ctlFrom(target);
-    if (c) beginCtl(c, x, y);
+    var s = ctlFrom(target, 'data-scroll');
+    stopGlide();
+    if (c || s) beginCtl(c, x, y, s);
     else beginPress(keyFrom(target), x, y);
   }
   function touchMove(x, y) {
@@ -549,7 +602,7 @@
     if (c) {
       clearTimeout(c.timer);
       if (c.kind === 'vol') DeckWidgets.holdSlider(c.el, false);
-      c.el.classList.remove('down');
+      if (c.el) c.el.classList.remove('down');
     }
     cancelPress();
   }
@@ -611,18 +664,21 @@
     release(p);
     if (state.ptt) { pttEnd(); return; }
     if (p.long) return; // the long-press action already ran
-    var dx = x - p.x, dy = y - p.y;
-    if (state.config && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      var page = currentPage();
-      if (page && page.hidden) { if (dx > 0) goBack(); } // in a folder a swipe to the right goes back
-      else if (visiblePages().length > 1) goToPage(dx < 0 ? 'next' : 'prev');
-      return;
-    }
+    if (swiped(x - p.x, y - p.y)) return;
     if (p.moved || !p.el) return;
     var b = buttonOf(p.el);
     if (!b || b.idle) return;
     if (b.confirm && !p.held) { toast('Bu buton için basılı tut'); return; }
     trigger(p.el, b, Number(p.el.getAttribute('data-i')), false);
+  }
+
+  /** A finger that went sideways far enough turns the page. */
+  function swiped(dx, dy) {
+    if (!state.config || Math.abs(dx) <= SWIPE_PX || Math.abs(dx) <= Math.abs(dy) * 1.5) return false;
+    var page = currentPage();
+    if (page && page.hidden) { if (dx > 0) goBack(); } // in a folder a swipe to the right goes back
+    else if (visiblePages().length > 1) goToPage(dx < 0 ? 'next' : 'prev');
+    return true;
   }
 
   function trigger(el, b, index, long) {
@@ -698,26 +754,62 @@
   // ---------- sound tiles: sliders, mute buttons, device rows ----------
   // The panel only says which tile, which row and the new value; what that changes is decided on the PC.
 
-  function beginCtl(el, x, y) {
+  /** el: what is touched inside the tile (or null), scroll: the list around it that a finger moves (or null). */
+  function beginCtl(el, x, y, scroll) {
     cancelPress();
-    var tile = keyFrom(el);
+    var tile = keyFrom(el || scroll);
     if (!tile) return;
-    var c = { el: el, tile: tile, kind: el.getAttribute('data-ctl'), k: el.getAttribute('data-k') || '', x: x, y: y,
-      moved: false, last: 0, sent: null, value: null, timer: null };
+    var c = { el: el, tile: tile, kind: el ? el.getAttribute('data-ctl') : '', k: (el && el.getAttribute('data-k')) || '', x: x, y: y,
+      moved: false, last: 0, sent: null, value: null, timer: null,
+      scroll: scroll, sideways: !!scroll && scroll.getAttribute('data-scroll') === 'x', from: 0, scrolling: false, speed: 0, at: 0, pos: 0 };
     state.ctl = c;
     if (c.kind === 'vol') {
       DeckWidgets.holdSlider(el, true);
       slideTo(c, x, y, false);
-    } else el.classList.add('down');
+    } else if (el) el.classList.add('down');
   }
 
   function moveCtl(x, y) {
     var c = state.ctl;
     if (c.kind === 'vol') { slideTo(c, x, y, false); return; }
-    if (!c.moved && (Math.abs(x - c.x) > MOVE_PX || Math.abs(y - c.y) > MOVE_PX)) {
+    var dx = x - c.x, dy = y - c.y;
+    if (!c.moved && (Math.abs(dx) > MOVE_PX || Math.abs(dy) > MOVE_PX)) {
       c.moved = true;
-      c.el.classList.remove('down');
+      if (c.el) c.el.classList.remove('down');
+      if (c.scroll && Math.abs(dx) > Math.abs(dy) === c.sideways) {
+        c.scrolling = true;
+        c.from = (c.sideways ? c.scroll.scrollLeft : c.scroll.scrollTop) + (c.sideways ? dx : dy);
+      }
     }
+    if (!c.scrolling) return;
+    var d = c.sideways ? dx : dy;
+    var now = Date.now();
+    if (c.at && now > c.at) c.speed = 0.6 * c.speed + 0.4 * (c.pos - d) / (now - c.at); // px per ms
+    c.at = now;
+    c.pos = d;
+    scrollBy(c.scroll, c.sideways, c.from - d);
+  }
+
+  function scrollBy(el, sideways, to) {
+    if (sideways) el.scrollLeft = to;
+    else el.scrollTop = to;
+    if (el.onscrolled) el.onscrolled();
+  }
+
+  // a list keeps gliding for a moment after a quick flick, like everything else on a phone
+  var glide = null;
+  function stopGlide() { if (glide) { window.cancelAnimationFrame(glide); glide = null; } }
+  function startGlide(c) {
+    if (Date.now() - c.at > 80 || Math.abs(c.speed) < 0.15) return;
+    var v = c.speed, last = Date.now();
+    var step = function () {
+      var now = Date.now(), dt = Math.min(40, now - last);
+      last = now;
+      v *= Math.pow(0.996, dt);
+      scrollBy(c.scroll, c.sideways, (c.sideways ? c.scroll.scrollLeft : c.scroll.scrollTop) + v * dt);
+      glide = Math.abs(v) > 0.03 ? window.requestAnimationFrame(step) : null;
+    };
+    glide = window.requestAnimationFrame(step);
   }
 
   function endCtl(x, y) {
@@ -728,10 +820,21 @@
       DeckWidgets.holdSlider(c.el, false);
       return;
     }
-    c.el.classList.remove('down');
-    if (c.moved) return;
+    if (c.el) c.el.classList.remove('down');
+    if (c.scrolling) { startGlide(c); return; }
+    if (c.moved) { swiped(x - c.x, y - c.y); return; }
+    if (!c.el) return;
     tick();
-    sendCtl(c, c.kind, null);
+    // stopping a stream or a recording: only with a second tap
+    var sure = c.el.getAttribute('data-sure');
+    if (sure && !c.el.classList.contains('sure')) {
+      c.el.classList.add('sure');
+      setTimeout(function () { c.el.classList.remove('sure'); }, 3000);
+      toast(sure);
+      return;
+    }
+    c.el.classList.remove('sure');
+    sendCtl(c, c.kind, c.el.getAttribute('data-v'));
   }
 
   /** The finger at (x, y) on a slider: the value right under it (from the bottom or from the left). */
@@ -740,12 +843,16 @@
     if (!r.width || !r.height) return;
     var vertical = (' ' + c.el.className + ' ').indexOf(' v ') >= 0;
     var f = vertical ? (r.bottom - y) / r.height : (x - r.left) / r.width;
-    var v = Math.round(Math.max(0, Math.min(1, f)) * 100);
+    var p = Math.max(0, Math.min(1, f)) * 100;
+    // most sliders send whole percents all along; the song's position is finer and only sent when the finger comes up
+    var op = c.el.getAttribute('data-op') || 'vol';
+    var v = op === 'pos' ? Math.round(p * 10) : Math.round(p);
     c.value = v;
-    DeckWidgets.showSlider(c.el, v);
+    DeckWidgets.showSlider(c.el, op === 'pos' ? p : v);
     var w = c.tile.querySelector('.wdg');
     if (w) DeckWidgets.draw(w); // the number on the tile follows the finger
     clearTimeout(c.timer);
+    if (op === 'pos') { if (final) sendCtl(c, op, v); return; }
     if (v === c.sent) return;
     var now = Date.now();
     if (final || now - c.last >= SEND_EVERY) {
@@ -770,11 +877,58 @@
       if (r.status === 401) { showLogin(); return; }
       if (r.status === 409) { loadConfig(); return; }
       if (!r.ok) toast(r.error || 'Bir hata oluştu', true);
+      else if (r.note) toast(r.note);
     }, function () {
       toast('Bilgisayara ulaşılamadı', true);
       setConnected(false);
     });
   }
+
+  // ---------- the Discord strip: who is in my voice channel, mute, deafen, leave ----------
+
+  var strip = $('strip');
+  function drawStrip() {
+    var on = !!(state.config && state.config.panel && state.config.panel.dcbar);
+    var v = DeckWidgets.ui.live.voice;
+    var show = on && !!v && v.state === 'in';
+    if (strip.hidden === show) { strip.hidden = !show; sizeKeys(); }
+    if (!show) return;
+    var set = state.dcset || {};
+    setText($('strip-name'), v.channel || 'Ses kanalı');
+    var who = $('strip-who');
+    var list = v.members || [];
+    who.innerHTML = '';
+    for (var i = 0; i < list.length && i < 12; i++) {
+      var img = document.createElement('img');
+      img.src = list[i].avatar;
+      img.alt = '';
+      if (list[i].speaking) img.className = 'talk';
+      who.appendChild(img);
+    }
+    if (list.length > 12) {
+      var more = document.createElement('span');
+      more.textContent = '+' + (list.length - 12);
+      who.appendChild(more);
+    }
+    $('strip-mute').className = 'sb' + (set.mute || set.deaf ? ' red' : '');
+    setText($('strip-mute'), set.mute || set.deaf ? '🔇' : '🎙️');
+    $('strip-deaf').className = 'sb' + (set.deaf ? ' red' : '');
+    setText($('strip-deaf'), set.deaf ? '🔕' : '🎧');
+  }
+  function stripTap(e) {
+    var what = e.target.getAttribute && e.target.getAttribute('data-s');
+    if (!what || !state.config) return;
+    tick();
+    api('POST', '/api/control', { v: state.config.v, strip: what }, 15000).then(function (r) {
+      if (!r.ok) toast(r.error || 'Bir hata oluştu', true);
+    }, function () { toast('Bilgisayara ulaşılamadı', true); });
+  }
+  strip.addEventListener('touchend', function (e) {
+    state.lastTouch = Date.now();
+    stripTap(e);
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  strip.addEventListener('click', function (e) { if (fromMouse()) stripTap(e); });
 
   function flash(el, ok) {
     el.classList.remove('ok');
@@ -1074,10 +1228,13 @@
   function goHome() {
     var list = visiblePages();
     var page = currentPage();
-    if (!list.length || state.page === list[0] || (page && page.stay)) return;
+    if (!list.length || (page && page.stay)) return;
     if (state.press || state.ctl || state.ptt) return;
+    var home = state.rule ? indexOfPage(state.rule) : -1; // while a rule is true its page is the home
+    if (home < 0) home = list[0];
+    if (state.page === home) return;
     state.trail = [];
-    state.page = list[0];
+    state.page = home;
     render(true);
   }
 

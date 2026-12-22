@@ -26,6 +26,10 @@
     <span id="clock"></span>
   </header>
   <main id="grid"></main>
+  <div id="strip" hidden>
+    <span id="strip-name"></span><span id="strip-who"></span>
+    <span id="strip-mute" class="sb" data-s="mute">🎙️</span><span id="strip-deaf" class="sb" data-s="deaf">🎧</span><span class="sb red" data-s="leave">✕</span>
+  </div>
   <nav id="tabs"></nav>
 </div>
 
@@ -48,6 +52,7 @@
 <!-- night screen, dimming, and the clock while the PC is away: a tap wakes the panel -->
 <div id="rest" hidden><div id="rest-face"><div id="rest-clock"></div><div id="rest-date"></div></div><div id="rest-note"></div></div>
 <script src="widgets.js"></script>
+<script src="tiles.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

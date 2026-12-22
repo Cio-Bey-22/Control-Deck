@@ -18,6 +18,17 @@
     mic: { icon: '🎙️', name: 'Mikrofon' },
     devices: { icon: '🎧', name: 'Ses aygıtları' }
   };
+  // the kinds in groups, for the app's picker; tiles.js adds its own with register()
+  var GROUPS = [
+    ['Bilgisayar', ['cpu', 'ram', 'gpu', 'disk', 'net', 'clock']],
+    ['Ses', ['volume', 'mixer', 'mic', 'devices']],
+    ['Müzik', ['media']],
+    ['Oyun ve yayın', ['voice']]
+  ];
+  var CTL = { volume: true, mixer: true, mic: true, devices: true }; // tiles whose inside is touched (no press action of their own)
+  var EXT = {};      // kinds drawn by tiles.js: type -> { icon, name, ctl, live, tick, create, draw, size, after }
+  var tileData = {}; // their data, by the key the PC gave each tile
+  var clockOff = 0;  // the PC's clock minus this device's
   var ORDER = ['cpu', 'ram', 'gpu', 'disk', 'net', 'clock', 'media', 'voice', 'volume', 'mixer', 'mic', 'devices'];
   // sound tiles: sliders and buttons inside, so the finger reaches them (the other tiles let touches through)
   var AUDIO = { volume: true, mixer: true, mic: true, devices: true };
@@ -176,6 +187,32 @@
     if (data && typeof data === 'object') data.recv = new Date().getTime(); // this device's clock, for the song position
     live[kind] = data || null;
   }
+
+  /** News for the tiles of tiles.js: one tile's data, or all of them ({ key: data }). */
+  function setTile(k, d) {
+    if (d && typeof d === 'object') d.recv = new Date().getTime();
+    tileData[k] = d;
+  }
+  function setTiles(all) {
+    tileData = {};
+    for (var k in all || {}) setTile(k, all[k]);
+  }
+
+  /** The PC's clock (ms) as this device knows it: times that started on the PC are counted from it. */
+  function setClock(pcNow) { if (pcNow > 0) clockOff = pcNow - new Date().getTime(); }
+  function pcNow() { return new Date().getTime() + clockOff; }
+
+  /** Adds a kind of tile: see tiles.js. */
+  function register(group, type, def) {
+    EXT[type] = def;
+    TYPES[type] = { icon: def.icon, name: def.name };
+    ORDER.push(type);
+    if (def.ctl) CTL[type] = true;
+    for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i][0] === group) { GROUPS[i][1].push(type); return; }
+    GROUPS.push([group, [type]]);
+  }
+
+  function artUrl(id) { return coverBase.replace('/cover?', '/art?') + 'k=' + encodeURIComponent(id); }
 
   /** Where cover pictures come from (the panel adds its PIN token). */
   function setCoverBase(base) { coverBase = base; }
@@ -549,8 +586,17 @@
     for (var i = 0; i < list.length; i++) if (list[i].meter) drawMeter(list[i]);
   }
 
-  /** The inside of an info tile; draw() fills in the numbers. */
-  function create(b) {
+  /** The inside of an info tile; draw() fills in the numbers. tk: under which key its data comes (the app's editor). */
+  function create(b, tk) {
+    var def = EXT[b.widget];
+    if (def) {
+      var x = div('wdg ext wdg-' + b.widget + (def.ctl ? ' ctl' : ''));
+      x.deckButton = b;
+      x.tk = tk || b.tk || '';
+      def.create(x, b, b.opt || {});
+      draw(x);
+      return x;
+    }
     if (b.widget === 'media' || b.widget === 'voice') return createLive(b);
     if (AUDIO[b.widget]) return createAudio(b);
     var w = div('wdg');
@@ -638,6 +684,11 @@
     var b = w.deckButton;
     var s = latest;
     var type = b.widget;
+    if (EXT[type]) {
+      var d0 = tileData[w.tk];
+      EXT[type].draw(w, b, d0 === undefined ? null : d0, b.opt || {});
+      return;
+    }
     if (type === 'media') { drawMedia(w, b); return; }
     if (type === 'voice') { drawVoice(w, b); return; }
     if (AUDIO[type]) { drawAudio(w, b); clipRows(w); return; }
@@ -707,16 +758,25 @@
   }
 
   function squeezeTile(w) {
-    if (w.list || w.mtitle || w.rows || w.mute) return; // long names get "…" instead
+    if (w.list || w.mtitle || w.rows || w.mute || EXT[w.deckButton && w.deckButton.widget]) return; // long names get "…" instead
     if (w.titleEl) squeeze(w.titleEl, w.headEl, 1, 0.7);
     if (w.val) squeeze(w.val, w.val, 2.5, 1.2);
     if (w.sub) squeeze(w.sub, w.sub, 0.95, 0.7);
   }
 
-  /** Redraws every info tile under root with the newest numbers. */
-  function refresh(root) {
+  /** Redraws every info tile under root with the newest numbers. onlyStats: not the ones with news of their own. */
+  function refresh(root, onlyStats) {
     var list = (root || document).querySelectorAll('.wdg');
-    for (var i = 0; i < list.length; i++) if (list[i].deckButton) draw(list[i]);
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i].deckButton;
+      if (b && !(onlyStats && (EXT[b.widget] || AUDIO[b.widget]))) draw(list[i]);
+    }
+  }
+
+  /** Redraws the tiles whose data comes under this key. */
+  function refreshTile(root, k) {
+    var list = (root || document).querySelectorAll('.wdg.ext');
+    for (var i = 0; i < list.length; i++) if (list[i].tk === k) draw(list[i]);
   }
 
   /** Text size follows the tile size, so a 1x1 and a 2x2 tile both fill nicely. */
@@ -726,6 +786,13 @@
       var w = list[i];
       var box = w.parentNode;
       if (!box || !box.offsetWidth) continue;
+      var def = EXT[w.deckButton && w.deckButton.widget];
+      if (def) {
+        var em = def.size ? def.size(box.offsetWidth, box.offsetHeight, w) : Math.min(box.offsetHeight / 7.4, box.offsetWidth / 9);
+        w.style.fontSize = Math.max(7, Math.min(46, em)).toFixed(1) + 'px';
+        if (def.after) def.after(w, box.offsetWidth, box.offsetHeight);
+        continue;
+      }
       var size = Math.min(box.offsetHeight / 7.4, box.offsetWidth / 8.2);
       if (w.list || w.mtitle) size *= 0.75; // song names and people: smaller text, more of it fits
       if (w.rows) size = Math.min(box.offsetWidth / 13, box.offsetHeight / 6, 21); // rows of programs or devices
@@ -755,11 +822,30 @@
     for (var i = 0; i < list.length; i++) if (list[i].deckButton) draw(list[i]);
   }, 1000);
 
+  // running times, countdowns, the line of the song: tiles that move on by themselves
+  var beat = 0;
+  setInterval(function () {
+    beat += 250;
+    var list = document.querySelectorAll('.wdg.ext');
+    for (var i = 0; i < list.length; i++) {
+      var def = EXT[list[i].deckButton.widget];
+      if (def.tick && beat % def.tick === 0) (def.beat || draw)(list[i]);
+    }
+  }, 250);
+
   /** Redraws only the tiles of one kind ('media', 'voice', or 'mixer' for every sound tile, 'meter' for the microphone's level). */
   function refreshKind(root, kind) {
     if (kind === 'meter') { refreshMeter(root); return; }
     var list = (root || document).querySelectorAll(kind === 'mixer' ? '.wdg.ctl' : '.wdg-' + kind);
-    for (var i = 0; i < list.length; i++) if (list[i].deckButton) draw(list[i]);
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i].deckButton;
+      if (b && !EXT[b.widget]) draw(list[i]);
+    }
+    var ext = (root || document).querySelectorAll('.wdg.ext');
+    for (var j = 0; j < ext.length; j++) {
+      var uses = EXT[ext[j].deckButton.widget].live;
+      if (uses && uses.indexOf(kind) >= 0) draw(ext[j]);
+    }
   }
 
   /** "Pazartesi, 21 Aralık" */
@@ -770,6 +856,14 @@
     spanOf: spanOf, layout: layout, hasBig: hasBig, transpose: transpose, place: place,
     create: create, draw: draw, refresh: refresh, fitAll: fitAll, add: add, load: load,
     titleOf: titleOf, setLive: setLive, setCoverBase: setCoverBase, refreshKind: refreshKind,
-    showSlider: showSlider, holdSlider: holdSlider, dateText: dateText
+    showSlider: showSlider, holdSlider: holdSlider, dateText: dateText,
+    CTL: CTL, EXT: EXT, GROUPS: GROUPS, register: register, setTile: setTile, setTiles: setTiles, refreshTile: refreshTile,
+    setClock: setClock,
+    // for tiles.js
+    ui: {
+      live: live, div: div, head: head, ctl: ctl, slider: slider, feed: feed, setText: setText, syncRows: syncRows, muteGlyph: muteGlyph,
+      two: two, mmss: mmss, pcNow: pcNow, artUrl: artUrl, spanOf: spanOf, titleOf: titleOf, squeeze: squeeze,
+      coverUrl: function (k) { return coverBase + 'k=' + k; }, DAYS: DAYS, MONTHS: MONTHS
+    }
   };
 })();
