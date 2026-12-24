@@ -121,6 +121,9 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
   - **⌨️ Klavye:** tabletten yazdığın, bilgisayarda imlecin olduğu yere gider. Enter, oklar, kopyala, yapıştır düğmeleri de var.
   - **📋 Pano geçmişi:** kopyaladığın son 10 metin. Dosyaya yazılmaz; şifre yöneticilerinin gizli işaretlediği metinler alınmaz.
   - **📊 Çalışan programlar** (iki dokunuşla zorla kapatır), **🔆 Ekran parlaklığı** (monitörün menüsünde DDC/CI açık olmalı), **📟 Komut çıktısı**.
+- **📻 İnternet radyosu** (Medya ve ses bölümünde): radyoyu adıyla ara ya da yayın adresini yapıştır. Bilgisayarda çalar; bütün radyo kutucukları aynı radyoyu yönetir.
+- **🎵 Ses dosyası çal:** mp3, wav, ogg, m4a, flac… Bir daha basınca baştan başlasın, dursun ya da üst üste çalsın. **🎺 Ses paneli yap** ile birkaç dosyayı birden seç, her biri bir buton olur.
+  Ses bilgisayarın hoparlöründen çıkar; Discord'dakiler duysun istiyorsan Soundpad butonunu kullan.
 - **🌙 Müzik uyku zamanlayıcısı** (Medya ve ses bölümünde): süre bitince ses yavaşça kısılır, müzik durur, ses eski seviyesine döner.
 - **⏰ Başka bilgisayarı uyandır** (Sistem bölümünde): ağdaki bir bilgisayarı Wake-on-LAN ile açar.
 - **Panelin kendisi** (Panel bölümünde): **🔦 Beyaz ışık** ekranı bembeyaz yapar, **🗂️ Bütün sayfalar** sayfaları küçük resim olarak gösterir (sol üstteki sayfa adına dokunmak da aynısını yapar), **🌑 Paneli karart** dokunana kadar siyah ekran gösterir.
@@ -148,6 +151,23 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **Kısayollar:** Ctrl+Z / Ctrl+Y geri al / yinele, Ctrl+C / Ctrl+V butonu kopyala / yapıştır, Ctrl+D çoğalt, Delete sil, Esc seçimi kaldır.
 
 Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
+
+### Sadece tablette, sadece telefonda
+
+Sayfa adının yanındaki **📱 Her cihazda** listesinden sayfanın nerede görüneceğini seç. Kısa kenarı 600 pikselden küçük ekranlar telefon sayılır.
+
+### 🧩 Galeri: eklentiler ve hazır tasarımlar
+
+Üst çubuktaki **🧩 Galeri** üç bölümdür:
+
+- **🎨 Tasarımlar:** hazır sayfalar. Birini seçince nasıl göründüğü ve bilgisayarında **ne çalıştıracağı** tek tek yazar. Komut çalıştıran, program açan, yazı yazan parçalar kapalı gelir;
+  okuyup güvendiklerini işaretlersin. İstersen görünümü ve ızgarası da gelir. Senin sayfaların silinmez, yenileri sona eklenir; **Ctrl+Z** geri alır.
+- **🧩 Eklentiler:** başkalarının yazdığı kutucuklar (zar, karar çarkı, skor tablosu, su takibi, nefes egzersizi, son depremler…). Kurmadan önce neleri görebildiği ve hangi sitelere sorduğu yazar, kodu da okunabilir.
+- **Yüklü eklentilerim:** kendi eklentini yaz, düzenle, dosyaya kaydet, sil. Nasıl yazılacağı: [EKLENTI.md](EKLENTI.md).
+
+**📤 Tasarımımı paylaş** seçtiğin sayfaları tek dosya yapar. Steam hesapları, Discord kanalları, aygıt adları, şehirler, ağ adresleri, yazılacak metinler ve dosya yollarındaki kullanıcı adın çıkarılır;
+kaydetmeden önce neyin çıkarıldığını ve neyin kaldığını görürsün. Dosyayı arkadaşına gönderebilirsin (**📥 Dosyadan ekle** ile açar) ya da GitHub'daki formla galeriye önerebilirsin.
+Galeridekiler incelendikten sonra eklenir: [galeri/README.md](galeri/README.md).
 
 ## 4. Ayarlar
 
@@ -202,6 +222,7 @@ Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü
 | `butonlar.json` | Sayfalar ve butonlar |
 | `ayarlar.json` | PIN, port, OBS şifresi, Discord Client Secret ve izni, ses profilleri. **Kimseyle paylaşma** |
 | `kutucuklar.json` | Notlar, yapılacaklar, sayaçlar ve çalışan zamanlayıcılar |
+| `eklentiler/` | Yüklü eklentiler, her biri bir dosya |
 | `icons/` | Yüklediğin resimler ve uygulama simgeleri |
 | `yedekler/` | Her günün ilk değişikliğinden önceki hâli |
 | `deck.log` | Kayıtlar |
@@ -284,6 +305,7 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `soundpad` | `{ "type": "soundpad", "title": "Alkış", "to": "mic" }` | `do`: `play` (varsayılan), `stop`, `pause`, `random`. Ses `title` (Soundpad'deki adı), `file` ya da `index` ile bulunur. `to`: `both` (varsayılan), `speakers`, `mic` |
 | `steam` | `{ "type": "steam", "account": "giris_adi" }` | Steam'i kapatıp bu hesapla (Steam giriş adı) yeniden açar |
 | `audio` | `{ "type": "audio", "do": "app", "app": "spotify", "step": -10 }` | `do`: `mic` (`"state"`: `toggle`, `on` = sustur, `off`), `output` / `input` (`"device"`: aygıtın adı ya da bir kısmı; `"device2"` de verilirse her basışta ikisi arasında geçer), `app` (`"app"`: programın dosya adı; `"step"`: -100…100 ya da `"mute"`: `toggle`, `on`, `off`), `ptt` (bas-konuş; sadece butonun kendi eylemi olabilir, iki durumlu ya da makro içinde olamaz), `panic` / `unpanic` (acil sessiz / geri al), `micsoff` / `micson` (bütün mikrofonlar ve OBS sanal kamerası / mikrofonları geri aç), `profile` (`"name"`: ses profilinin adı) |
+| `play` | `{ "type": "play", "file": "C:\\Sesler\\alkis.mp3", "volume": 80 }` | Ses dosyası çalar. `"again"`: çalarken bir daha basınca `restart` (varsayılan), `stop` ya da `mix`. `"do": "stop"` çalan bütün sesleri durdurur (radyoyu değil) |
 | `wol` | `{ "type": "wol", "mac": "1A:2B:3C:4D:5E:6F" }` | Ağdaki bilgisayarı uyandırır. `"ip"`: isteğe bağlı yayın adresi |
 | `panel` | `{ "type": "panel", "do": "light" }` | `do`: `light` (beyaz ışık, `"min"`: en fazla kaç dakika), `overview` (bütün sayfalar), `dark` (karart) |
 | `system` | `{ "type": "system", "do": "lock" }` | `do`: `lock` (kilitle), `screenoff` (ekranları kapat), `sleep` (uyku), `hibernate` (hazırda beklet), `restart` (yeniden başlat), `shutdown` (kapat); bu dördüne `"confirm": true` vermek iyi olur. `plan` güç planını değiştirir (`"plan"`: `high`, `balanced`, `saver`) |
@@ -300,7 +322,8 @@ Ayarlar butonun `opt` alanında durur; hepsini düzenleyiciden seçmek daha kola
 | `calendar`, `analog`, `world` | analog: `numbers`, `seconds`; dünya: `"cities": [{ "name": "Tokyo", "tz": "Asia/Tokyo" }]` |
 | `rates`, `news`, `photos` | `"codes": ["USD", "XAU", "BTC"]`; `"url"`; `"dir"`, `every`, `shuffle`, `whole` |
 | `trackpad`, `keyboard`, `clips`, `procs`, `bright` | fare: `speed` (1–5), `natural`; pano: `paste`; programlar: `"sort": "mem"` |
-| `cmd`, `msleep`, `push`, `inbox` | `"command"`, `every`, `size`; `presets`; `"key"`, `unit` |
+| `radio`, `addon` | `"stations": [{ "name": "Joy", "url": "https://…" }]`; `"addon": "zar"`, `"id"`, `"set"` (eklentinin ayarları) |
+| `cmd`, `msleep`, `push`, `inbox` | `"command", `every`, `size`; `presets`; `"key"`, `unit` |
 
 #### Tuş adları (`keys` için)
 
@@ -319,11 +342,15 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 
 - Sunucu sadece ev ağından (192.168.x.x, 10.x.x.x vb.) gelen bağlantıları kabul eder, internetten gelenleri reddeder.
 - İnternete sadece şunlar için çıkılır: güncelleme denetimi (GitHub), kapağı bilgisayarda olmayan oyunların kapağı, Discord profil resimleri ve eklediğin kutucuklar:
+  **Galeri** penceresi (GitHub), **İnternet radyosu** (radio-browser.info'da arama, radyonun kendi yayını), eklentilerin izinli siteleri,
   **Şarkı sözleri** (LRCLIB), **Hava durumu** ve şehir arama (Open-Meteo; seçtiğin şehrin yeri gönderilir), **Döviz** (Frankfurter, CoinGecko), **Haberler** (yazdığın adres).
 - PIN 5 kez yanlış girilirse o cihaz 1 dakika bekletilir.
 - Telefon ya da tablet komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
 - **Dokunmatik fare** ve **Klavye** kutucuklarını eklersen durum değişir: PIN'i bilen bir cihaz bilgisayarı fare ve klavyeyle kullanabilir. **Pano geçmişi** de kopyaladığın metinleri panelde gösterir.
   Bu kutucuklar hiçbir sayfada yoksa sunucu bu istekleri kabul etmez.
+- **Eklentiler** kilitli bir çerçevede çalışır: paneli, butonlarını, PIN'ini ve dosyalarını göremez, bilgisayarda bir şey çalıştıramaz. İnternete kendisi çıkamaz; sadece dosyasında yazan
+  ve kurarken gördüğün `https` adreslerine, bilgisayar üzerinden sorabilir.
+- Galeriden ya da dosyadan gelen bir **tasarım**, sen işaretlemeden komut çalıştıran, program açan ya da yazı yazan bir buton getiremez.
 - Webhook kapalı gelir. Açıkken sadece anahtarı bilen programlar değer, bildirim ve sayfa değişikliği gönderebilir; buton çalıştıramaz.
 - Düzenleyici sadece bu bilgisayardan açılır. Tarayıcında açık başka bir web sitesi Control Deck'e istek gönderemez.
 - Modeminde 7700 portunu dışarıya **açma** (port yönlendirme yapma).
@@ -341,6 +368,8 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 | Ses profili "aygıt bulunamadı" diyor | Profili kaydederken takılı olan kulaklık ya da mikrofon şu an takılı değil. Takıp yeniden uygula ya da profili **⟳ Güncelle** |
 | Yeni sürümün özellikleri iPad'de ya da telefonda görünmüyor | Panel kendini yeniler, Safari'den bir şey güncellemek gerekmez. Yeni kutucukları önce bilgisayardaki düzenleyiciden bir kareye eklemelisin. Yine de eski görünürse ana ekrandaki **Deck** uygulamasını kapatıp aç |
 | Zamanlayıcı bitince ses çıkmıyor | Tarayıcılar, sayfaya en az bir kez dokunulmadan ses çalmaz. iPhone / iPad sessizdeyse de ses çıkmaz |
+| Radyo "Yayın açılamadı" diyor | O radyonun adresi değişmiş ya da kapalı olabilir; kutucuğun ayarlarından yeniden ara. `.m3u8` yayınları çalmaz |
+| Panel bir eklentiden sonra dondu | Eklentinin kodunda hata var. Kutucuğu bilgisayardaki düzenleyiciden sil, sonra paneli kapatıp aç |
 | Parlaklık kutucuğu "ayarlanamıyor" diyor | Monitörün kendi menüsünden **DDC/CI**'yı aç. Bazı monitörler ve televizyonlar desteklemez |
 | Dokunmatik fare bir pencerede çalışmıyor | O pencere yönetici olarak çalışıyordur (Görev Yöneticisi gibi). Control Deck'i de yönetici olarak çalıştır |
 | Panel gece saatini göstermiyor | Gece ekranı sadece seçilen saatlerde ve 15 saniye dokunulmayınca gelir. Panelin 1.3.0 sürümü olmalı: sayfayı bir kez yenile |
@@ -386,7 +415,7 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 
 | Klasör | Ne işe yarar |
 |---|---|
-| `app/` | Masaüstü uygulaması (Electron): pencere, tepsi, otomatik başlatma, güncellemeler |
+| `app/` | Masaüstü uygulaması (Electron): pencere, tepsi, otomatik başlatma, güncellemeler; `player.js`: ses dosyaları ve radyo |
 | `lib/deck.js` | Sunucu: PIN, butonlar, canlı güncelleme, düzenleyici API'si |
 | `lib/actions.js` | Eylem türleri, tuş adları, butonların denetimi |
 | `lib/helper.js` + `helper/deck-helper.ps1` | Tuş gönderen, program açan, uygulama simgelerini çıkaran, ses aygıtlarını ve şu an çalanı okuyan PowerShell yardımcısı |
@@ -394,6 +423,9 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `lib/tiles.js` + `public/tiles.js` | Zengin kutucuklar: verisi, ayarları ve dokunuşları (sunucu) + çizimi (panel) |
 | `lib/tiles-daily.js` + `public/daily.js` | Günlük kutucuklar: hava, zamanlayıcı, not, takvim, vakitler (`lib/prayer.js`), döviz, haber, fotoğraf |
 | `lib/tiles-pc.js` + `public/pc.js` | Fare, klavye, pano, programlar, parlaklık, komut çıktısı, script kutucukları |
+| `lib/tiles-extra.js` + `public/extra.js` | Eklenti ve radyo kutucukları |
+| `lib/addons.js` | Eklenti dosyaları: denetim, kilitli çerçevenin sayfası, izinli sitelere sorma |
+| `lib/share.js`, `lib/gallery.js` | Tasarım paylaşma (kişisel bilgileri çıkarma, gelen dosyayı denetleme); galeri listesi |
 | `lib/store.js` | Not, liste, sayaç ve zamanlayıcıların `kutucuklar.json` dosyası |
 | `lib/rules.js` | Kurallar: hangi durumda hangi sayfa |
 | `lib/games.js`, `lib/lyrics.js` | Yüklü oyunlar ve kapakları; şarkı sözleri |
@@ -404,4 +436,5 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `editor/` | Uygulamanın arayüzü (butonları tasarlama) |
 | `public/` | Telefonda ve tablette açılan panel (iPad mini 2'deki Safari 12 ile de çalışsın diye düz JavaScript) |
 | `varsayilan-butonlar.json` | İlk kurulumda gelen örnek butonlar |
-| `scripts/` | Simge üretme ve sürüm yayımlama |
+| `galeri/` | Uygulamadaki galeride görünen tasarımlar ve eklentiler |
+| `scripts/` | Simge üretme, sürüm yayımlama ve galeri denetimi (`node scripts/galeri.js`) |

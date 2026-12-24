@@ -1,0 +1,33 @@
+name: Galeriye gönder
+description: Tasarımını ya da eklentini galeride herkesle paylaş
+title: "Galeri: "
+labels: ["galeri"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Teşekkürler! Bu form ve eklediğin dosya **herkese açıktır**.
+        Dosyayı Control Deck'te **🧩 Galeri → 📤 Tasarımımı paylaş** (ya da yüklü eklentilerde 💾) ile hazırla.
+  - type: textarea
+    id: dosya
+    attributes:
+      label: Dosya
+      description: .json dosyasını bu kutuya sürükle. GitHub kabul etmezse .zip yapıp sürükle.
+    validations:
+      required: true
+  - type: textarea
+    id: aciklama
+    attributes:
+      label: Ne işe yarıyor?
+      description: Birkaç cümle; istersen bir ekran görüntüsü de ekle.
+    validations:
+      required: true
+  - type: checkboxes
+    id: onay
+    attributes:
+      label: Göndermeden önce
+      options:
+        - label: Dosyada şifre, adres, telefon gibi kişisel bir bilgi yok; resimlere de baktım.
+          required: true
+        - label: Bunu ben yaptım ya da paylaşma iznim var; Control Deck galerisinde ücretsiz dağıtılabilir.
+          required: true

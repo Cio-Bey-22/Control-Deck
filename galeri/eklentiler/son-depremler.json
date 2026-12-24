@@ -1,0 +1,26 @@
+{
+  "deck": "eklenti",
+  "id": "son-depremler",
+  "name": "Son depremler",
+  "icon": "🌍",
+  "author": "Control Deck",
+  "version": "1.0",
+  "desc": "Türkiye ve çevresindeki son depremler. Kaynak: EMSC (seismicportal.eu).",
+  "size": {
+    "w": 2,
+    "h": 2
+  },
+  "reads": [],
+  "hosts": [
+    "www.seismicportal.eu"
+  ],
+  "settings": [
+    {
+      "key": "enaz",
+      "type": "number",
+      "label": "En az büyüklük",
+      "default": 3
+    }
+  ],
+  "html": "<style>\r\n  body { padding: 4vmin; font-size: var(--y); }\r\n  h1 { margin: 0 0 .4em; font-size: 1em; font-weight: 600; opacity: .8; }\r\n  .d { display: flex; align-items: center; padding: .3em 0; }\r\n  .b { flex: none; width: 2.5em; margin-right: .6em; padding: .25em 0; border-radius: .5em; text-align: center; font-weight: 700; color: #fff; }\r\n  .y { flex: 1; min-width: 0; line-height: 1.25; }\r\n  .y span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\r\n  .y small { opacity: .65; }\r\n</style>\r\n<h1>Son depremler</h1>\r\n<div id=\"liste\">Yükleniyor…</div>\r\n<script>\r\n  const enaz = Math.max(1, Math.min(7, Number(deck.settings.enaz) || 3));\r\n  const liste = document.getElementById('liste');\r\n  const once = (t) => { const dk = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return dk < 60 ? dk + ' dk önce' : dk < 1440 ? Math.floor(dk / 60) + ' sa önce' : Math.floor(dk / 1440) + ' gün önce'; };\r\n  const AD = [[/NEAR THE COAST OF /, 'KIYI: '], [/NORTHWESTERN|NORTHWEST/, 'KUZEYBATI'], [/NORTHEASTERN|NORTHEAST/, 'KUZEYDOĞU'], [/SOUTHWESTERN|SOUTHWEST/, 'GÜNEYBATI'], [/SOUTHEASTERN|SOUTHEAST/, 'GÜNEYDOĞU'],\r\n    [/EASTERN/, 'DOĞU'], [/WESTERN/, 'BATI'], [/SOUTHERN/, 'GÜNEY'], [/NORTHERN/, 'KUZEY'], [/CENTRAL/, 'ORTA'], [/TURKEY/, 'TÜRKİYE'], [/DODECANESE IS\\.?/, 'ON İKİ ADA'], [/GREECE/, 'YUNANİSTAN'], [/CRETE/, 'GİRİT'], [/SYRIA/, 'SURİYE'],\r\n    [/CYPRUS/, 'KIBRIS'], [/AEGEAN SEA/, 'EGE DENİZİ'], [/BLACK SEA/, 'KARADENİZ'], [/IRAQ/, 'IRAK'], [/IRAN/, 'İRAN'], [/ISLANDS|IS\\./, 'ADALARI'], [/ BORDER REG(ION)?/, ' SINIRI'], [/ REGION/, ' BÖLGESİ']];\r\n  const yaz = (s) => AD.reduce((t, a) => t.replace(a[0], a[1]), s).toLocaleLowerCase('tr').replace(/(^|[\\s.-])\\S/g, (h) => h.toLocaleUpperCase('tr'));\r\n  let son = [];\r\n  let geldi = false;\r\n  function ciz() {\r\n    document.body.style.setProperty('--y', Math.max(11, Math.min(19, innerWidth / 17, innerHeight / 13)) + 'px');\r\n    if (!geldi) return;\r\n    liste.textContent = son.length ? '' : 'Bu büyüklükte deprem yok';\r\n    const sigar = Math.max(1, Math.floor((innerHeight - liste.offsetTop) / (parseFloat(getComputedStyle(document.body).fontSize) * 3.3)));\r\n    son.slice(0, sigar).forEach((d) => {\r\n      const s = document.createElement('div');\r\n      s.className = 'd';\r\n      s.innerHTML = '<div class=\"b\"></div><div class=\"y\"><span></span><small></small></div>';\r\n      const b = s.querySelector('.b');\r\n      b.textContent = d.mag.toFixed(1);\r\n      b.style.background = d.mag >= 5 ? '#d33' : d.mag >= 4 ? '#d9822b' : '#5b6b82';\r\n      s.querySelector('span').textContent = yaz(d.flynn_region);\r\n      s.querySelector('small').textContent = once(d.time) + ' · ' + Math.round(d.depth) + ' km derinde';\r\n      liste.appendChild(s);\r\n    });\r\n  }\r\n  function al() {\r\n    deck.get('https://www.seismicportal.eu/fdsnws/event/1/query?limit=12&minlat=35&maxlat=43&minlon=25&maxlon=45&format=json&minmag=' + enaz)\r\n      .then((t) => { son = JSON.parse(t).features.map((f) => f.properties); geldi = true; ciz(); })\r\n      .catch((e) => { if (!son.length) liste.textContent = e.message; });\r\n  }\r\n  addEventListener('resize', ciz); // boyut ancak çerçeve yerleşince belli olur\r\n  ciz();\r\n  al();\r\n  setInterval(al, 120000);\r\n  setInterval(ciz, 60000);\r\n</script>\r\n"
+}

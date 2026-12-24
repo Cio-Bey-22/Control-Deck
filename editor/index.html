@@ -18,6 +18,7 @@
     <button id="undo" class="ghost icon" title="Geri al (Ctrl+Z)">↶</button>
     <button id="redo" class="ghost icon" title="Yinele (Ctrl+Y)">↷</button>
     <span id="save-state" class="save-state"></span>
+    <button id="btn-gallery" title="Hazır tasarımlar, eklentiler ve kendi tasarımını paylaşma">🧩 Galeri</button>
     <button id="btn-rules" title="Bir oyun açılınca, müzik çalınca… panel hangi sayfayı göstersin">🧭 Kurallar</button>
     <button id="btn-connect" class="primary">📱 Cihaz bağla</button>
     <button id="btn-settings" title="Ayarlar">⚙️ Ayarlar</button>
@@ -76,6 +77,7 @@
     <div class="page-head">
       <input id="page-name" class="page-name" maxlength="40" title="Sayfa adı">
       <label class="check folder-check" title="Sekmelerde görünmez; bir butonla açılır, panelde ‹ Geri çıkar"><input id="page-hidden" type="checkbox"><span>📂 Klasör</span></label>
+      <select id="page-on" class="page-on" title="Bu sayfa hangi cihazlarda görünsün?"><option value="">📱 Her cihazda</option><option value="tablet">Sadece tablette</option><option value="phone">Sadece telefonda</option></select>
       <label id="page-rotate-wrap" class="check folder-check" title="Kimse dokunmazken işaretli sayfalar sırayla gösterilir" hidden><input id="page-rotate" type="checkbox"><span>🔄 Sırayla gösterilsin</span></label>
       <label id="page-stay-wrap" class="check folder-check" title="Dokunulmasa da panel bu sayfada kalır, ilk sayfaya dönmez" hidden><input id="page-stay" type="checkbox"><span>📌 Bu sayfada kal</span></label>
     </div>
@@ -104,6 +106,8 @@
 <script src="/tiles.js"></script>
 <script src="/daily.js"></script>
 <script src="/pc.js"></script>
+<script src="/extra.js"></script>
 <script src="editor.js"></script>
+<script src="gallery.js"></script>
 </body>
 </html>

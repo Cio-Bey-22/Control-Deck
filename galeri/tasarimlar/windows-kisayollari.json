@@ -1,0 +1,148 @@
+{
+  "deck": "tasarim",
+  "format": 1,
+  "author": "Control Deck",
+  "name": "Windows kısayolları",
+  "icon": "🪟",
+  "desc": "Pencere yerleştirme, ekran alıntısı, sanal masaüstleri ve düzenleme tuşları.",
+  "grid": {
+    "columns": 5,
+    "rows": 3
+  },
+  "style": {
+    "background": "#0b1220",
+    "keyColor": "#1a2b47",
+    "radius": 16,
+    "gap": 10
+  },
+  "pages": [
+    {
+      "name": "Windows",
+      "buttons": [
+        {
+          "label": "Sola yasla",
+          "icon": "⬅️",
+          "action": {
+            "type": "keys",
+            "keys": "win+left"
+          }
+        },
+        {
+          "label": "Büyüt",
+          "icon": "⬆️",
+          "action": {
+            "type": "keys",
+            "keys": "win+up"
+          }
+        },
+        {
+          "label": "Sağa yasla",
+          "icon": "➡️",
+          "action": {
+            "type": "keys",
+            "keys": "win+right"
+          }
+        },
+        {
+          "label": "Masaüstü",
+          "icon": "🖥️",
+          "action": {
+            "type": "keys",
+            "keys": "win+d"
+          }
+        },
+        {
+          "label": "Ekran Alıntısı",
+          "icon": "✂️",
+          "action": {
+            "type": "keys",
+            "keys": "win+shift+s"
+          }
+        },
+        {
+          "label": "← Masaüstü",
+          "icon": "◀️",
+          "action": {
+            "type": "keys",
+            "keys": "ctrl+win+left"
+          }
+        },
+        {
+          "label": "Görev görünümü",
+          "icon": "🪟",
+          "action": {
+            "type": "keys",
+            "keys": "win+tab"
+          }
+        },
+        {
+          "label": "Masaüstü →",
+          "icon": "▶️",
+          "action": {
+            "type": "keys",
+            "keys": "ctrl+win+right"
+          }
+        },
+        {
+          "label": "Pano",
+          "icon": "📋",
+          "action": {
+            "type": "keys",
+            "keys": "win+v"
+          }
+        },
+        {
+          "label": "Dosyalar",
+          "icon": "📁",
+          "action": {
+            "type": "keys",
+            "keys": "win+e"
+          }
+        },
+        {
+          "label": "Kopyala",
+          "icon": "📄",
+          "action": {
+            "type": "keys",
+            "keys": "ctrl+c"
+          }
+        },
+        {
+          "label": "Yapıştır",
+          "icon": "📥",
+          "action": {
+            "type": "keys",
+            "keys": "ctrl+v"
+          }
+        },
+        {
+          "label": "Geri al",
+          "icon": "↩️",
+          "action": {
+            "type": "keys",
+            "keys": "ctrl+z"
+          }
+        },
+        {
+          "label": "Görev Yöneticisi",
+          "icon": "📊",
+          "action": {
+            "type": "keys",
+            "keys": "ctrl+shift+esc"
+          }
+        },
+        {
+          "label": "Kilitle",
+          "icon": "🔒",
+          "action": {
+            "type": "system",
+            "do": "lock"
+          },
+          "color": "#4a5568"
+        }
+      ]
+    }
+  ],
+  "images": {},
+  "addons": []
+}

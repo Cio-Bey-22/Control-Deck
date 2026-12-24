@@ -1,0 +1,210 @@
+{
+  "deck": "tasarim",
+  "format": 1,
+  "author": "Control Deck",
+  "name": "Oyun gecesi",
+  "icon": "🎲",
+  "desc": "Masa oyunları için zar, skor tablosu, karar çarkı ve kum saati yerine zamanlayıcı.",
+  "grid": {
+    "columns": 5,
+    "rows": 3
+  },
+  "style": {
+    "background": "#1a0f0a",
+    "keyColor": "#3b2418",
+    "radius": 18,
+    "gap": 12
+  },
+  "addons": [
+    {
+      "deck": "eklenti",
+      "id": "skor-tablosu",
+      "name": "Skor tablosu",
+      "icon": "🏆",
+      "author": "Control Deck",
+      "version": "1.0",
+      "desc": "İki takım; dokununca sayı artar, her cihazda aynı görünür.",
+      "size": {
+        "w": 2,
+        "h": 1
+      },
+      "reads": [],
+      "hosts": [],
+      "settings": [
+        {
+          "key": "ev",
+          "type": "text",
+          "label": "1. takım",
+          "default": "Ev"
+        },
+        {
+          "key": "konuk",
+          "type": "text",
+          "label": "2. takım",
+          "default": "Konuk"
+        },
+        {
+          "key": "adim",
+          "type": "number",
+          "label": "Her dokunuşta",
+          "default": 1
+        }
+      ],
+      "html": "<style>\n  body { display: flex; }\n  .taraf { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }\n  .taraf + .taraf { border-left: 1px solid rgba(128, 128, 128, .4); }\n  .ad { max-width: 94%; font-size: 9vmin; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  .puan { font-size: 40vmin; line-height: 1.1; font-weight: 700; }\n  .eksi { width: 18vmin; height: 14vmin; line-height: 13vmin; border-radius: 4vmin; text-align: center; font-size: 11vmin; background: rgba(128, 128, 128, .3); }\n  #sil { position: absolute; left: 50%; bottom: 4vmin; width: 14vmin; height: 14vmin; margin-left: -7vmin; line-height: 13.5vmin; border-radius: 50%; text-align: center; font-size: 9vmin; background: #333a48; color: #fff; }\n</style>\n<div class=\"taraf\" data-i=\"0\"><div class=\"ad\"></div><div class=\"puan\"></div><div class=\"eksi\">−</div></div>\n<div class=\"taraf\" data-i=\"1\"><div class=\"ad\"></div><div class=\"puan\"></div><div class=\"eksi\">−</div></div>\n<div id=\"sil\">↺</div>\n<script>\n  const ad = [deck.settings.ev || 'Ev', deck.settings.konuk || 'Konuk'];\n  const adim = Math.max(1, Math.round(Number(deck.settings.adim)) || 1);\n  const taraf = document.querySelectorAll('.taraf');\n  const oku = (v) => (Array.isArray(v) && v.length === 2 ? v.map((x) => Math.max(0, Math.round(Number(x)) || 0)) : [0, 0]);\n  let puan = oku(deck.saved);\n  const ciz = () => { for (let i = 0; i < 2; i++) taraf[i].querySelector('.puan').textContent = puan[i]; };\n  for (let i = 0; i < 2; i++) {\n    taraf[i].querySelector('.ad').textContent = ad[i];\n    taraf[i].addEventListener('click', (e) => {\n      puan[i] = Math.max(0, puan[i] + (e.target.className === 'eksi' ? -adim : adim));\n      ciz();\n      deck.save(puan);\n    });\n  }\n  let emin = 0;\n  const sil = document.getElementById('sil');\n  sil.addEventListener('click', () => { // iki dokunuşla sıfırlanır\n    if (Date.now() - emin > 2000) { emin = Date.now(); sil.textContent = '?'; setTimeout(() => { sil.textContent = '↺'; }, 2000); return; }\n    puan = [0, 0];\n    ciz();\n    deck.save(puan);\n  });\n  deck.on('saved', (v) => { puan = oku(v); ciz(); }); // başka bir cihazda değişti\n  ciz();\n</script>\n"
+    },
+    {
+      "deck": "eklenti",
+      "id": "karar-carki",
+      "name": "Karar çarkı",
+      "icon": "🎡",
+      "author": "Control Deck",
+      "version": "1.0",
+      "desc": "Seçenekleri yaz, çark karar versin.",
+      "size": {
+        "w": 2,
+        "h": 2
+      },
+      "reads": [],
+      "hosts": [],
+      "settings": [
+        {
+          "key": "secenekler",
+          "type": "text",
+          "label": "Seçenekler (virgülle ayır)",
+          "default": "Pizza, Döner, Makarna, Ev yemeği"
+        }
+      ],
+      "html": "<style>\n  body { display: flex; align-items: center; justify-content: center; }\n  #cark { width: 92vmin; height: 92vmin; transition: transform 3.2s cubic-bezier(.12, .75, .15, 1); }\n  #ok { position: absolute; left: 50%; top: 50%; margin: -48vmin 0 0 -4vmin; border: 4vmin solid transparent; border-top: 8vmin solid #fff; border-bottom: 0; }\n  #sonuc { position: absolute; left: 8%; right: 8%; top: 50%; transform: translateY(-50%); padding: 4vmin; border-radius: 4vmin; background: rgba(10, 12, 18, .9); color: #fff; text-align: center; font-size: 13vmin; font-weight: 700; word-wrap: break-word; opacity: 0; transition: opacity .3s; pointer-events: none; }\n  #sonuc.var { opacity: 1; }\n  text { fill: #fff; font-weight: 600; }\n</style>\n<svg id=\"cark\" viewBox=\"-100 -100 200 200\"></svg>\n<div id=\"ok\"></div>\n<div id=\"sonuc\"></div>\n<script>\n  let secenek = String(deck.settings.secenekler || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 16);\n  if (secenek.length < 2) secenek = ['Evet', 'Hayır'];\n  const RENK = ['#e5484d', '#f5a524', '#3dd68c', '#3e8bff', '#8e4ec6', '#e54d9d', '#12a5b8', '#7c8b2f'];\n  const n = secenek.length, pay = 360 / n;\n  const cark = document.getElementById('cark'), sonuc = document.getElementById('sonuc');\n  const nokta = (d, r) => { const a = (d - 90) * Math.PI / 180; return (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2); };\n  const SVG = 'http://www.w3.org/2000/svg';\n  secenek.forEach((s, i) => {\n    const p = document.createElementNS(SVG, 'path');\n    p.setAttribute('d', 'M0 0 L' + nokta(i * pay, 98) + ' A98 98 0 ' + (pay > 180 ? 1 : 0) + ' 1 ' + nokta((i + 1) * pay, 98) + ' Z');\n    p.setAttribute('fill', RENK[i % RENK.length === 0 && i === n - 1 && n > 1 ? 3 : i % RENK.length]);\n    const t = document.createElementNS(SVG, 'text');\n    t.setAttribute('transform', 'rotate(' + ((i + .5) * pay - 90) + ')');\n    t.setAttribute('x', '90');\n    t.setAttribute('dy', '.35em');\n    t.setAttribute('text-anchor', 'end');\n    t.setAttribute('font-size', Math.min(14, 200 / n, Math.max(7, 130 / Math.min(16, s.length))));\n    t.textContent = s.length > 16 ? s.slice(0, 15) + '…' : s;\n    cark.appendChild(p);\n    cark.appendChild(t);\n  });\n  let aci = 0, donuyor = false;\n  document.addEventListener('click', () => {\n    if (donuyor) return;\n    donuyor = true;\n    sonuc.className = '';\n    const i = Math.floor(Math.random() * n);\n    const hedef = 360 - (i + .15 + Math.random() * .7) * pay; // ok yukarıda\n    aci += 5 * 360 + ((hedef - aci % 360) + 360) % 360;\n    cark.style.transform = 'rotate(' + aci + 'deg)';\n    setTimeout(() => { donuyor = false; sonuc.textContent = secenek[i]; sonuc.className = 'var'; }, 3300);\n  });\n</script>\n"
+    },
+    {
+      "deck": "eklenti",
+      "id": "zar",
+      "name": "Zar",
+      "icon": "🎲",
+      "author": "Control Deck",
+      "version": "1.0",
+      "desc": "Dokun, at. 1-6 zar, istediğin kadar yüz.",
+      "size": {
+        "w": 1,
+        "h": 1
+      },
+      "reads": [],
+      "hosts": [],
+      "settings": [
+        {
+          "key": "adet",
+          "type": "number",
+          "label": "Kaç zar?",
+          "default": 1
+        },
+        {
+          "key": "yuz",
+          "type": "number",
+          "label": "Kaç yüzlü?",
+          "default": 6
+        }
+      ],
+      "html": "<style>\n  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }\n  #zarlar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }\n  .zar { width: var(--b); height: var(--b); margin: 2vmin; border-radius: 18%; background: #fff; color: #15181f; display: flex; align-items: center; justify-content: center; font-size: calc(var(--b) * .5); font-weight: 700; }\n  .zar svg { width: 100%; height: 100%; }\n  .don .zar { animation: don .45s ease-out; }\n  @keyframes don { 0% { transform: rotate(-200deg) scale(.5); } 70% { transform: rotate(14deg) scale(1.06); } 100% { transform: none; } }\n  #toplam { font-size: 11vmin; opacity: .8; margin-top: 2vmin; }\n</style>\n<div id=\"zarlar\"></div>\n<div id=\"toplam\"></div>\n<script>\n  const adet = Math.max(1, Math.min(6, Math.round(Number(deck.settings.adet)) || 1));\n  const yuz = Math.max(2, Math.min(100, Math.round(Number(deck.settings.yuz)) || 6));\n  const NOKTA = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };\n  const kutu = document.getElementById('zarlar');\n  kutu.style.setProperty('--b', [0, 62, 42, 38, 36, 28, 28][adet] + 'vmin');\n\n  function yaz(sayilar, don) {\n    kutu.className = '';\n    kutu.innerHTML = sayilar.map((n) => '<div class=\"zar\">' + (yuz === 6\n      ? '<svg viewBox=\"0 0 100 100\">' + NOKTA[n].map((i) => '<circle cx=\"' + (25 + (i % 3) * 25) + '\" cy=\"' + (25 + Math.floor(i / 3) * 25) + '\" r=\"9\" fill=\"' + (n === 1 ? '#d33' : '#15181f') + '\"/>').join('') + '</svg>'\n      : n) + '</div>').join('');\n    document.getElementById('toplam').textContent = adet > 1 ? 'Toplam ' + sayilar.reduce((a, b) => a + b, 0) : '';\n    if (don) { void kutu.offsetWidth; kutu.className = 'don'; }\n  }\n  const uygun = (s) => Array.isArray(s) && s.length === adet && s.every((n) => Number.isInteger(n) && n >= 1 && n <= yuz);\n\n  document.addEventListener('click', () => {\n    const s = [];\n    for (let i = 0; i < adet; i++) s.push(1 + Math.floor(Math.random() * yuz));\n    yaz(s, true);\n    deck.save(s);\n  });\n  deck.on('saved', (s) => { if (uygun(s)) yaz(s, true); });\n  yaz(uygun(deck.saved) ? deck.saved : Array(adet).fill(1));\n</script>\n"
+    }
+  ],
+  "pages": [
+    {
+      "name": "Oyun gecesi",
+      "buttons": [
+        {
+          "widget": "addon",
+          "span": {
+            "w": 3,
+            "h": 2
+          },
+          "opt": {
+            "addon": "skor-tablosu",
+            "set": {
+              "ev": "Kırmızı",
+              "konuk": "Mavi"
+            }
+          }
+        },
+        null,
+        null,
+        {
+          "widget": "addon",
+          "span": {
+            "w": 2,
+            "h": 2
+          },
+          "opt": {
+            "addon": "karar-carki",
+            "set": {
+              "secenekler": "Sen başla, Rakip başlar, Yer değiştirin, Tekrar çevir"
+            }
+          }
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "widget": "addon",
+          "span": {
+            "w": 1,
+            "h": 1
+          },
+          "opt": {
+            "addon": "zar",
+            "set": {
+              "adet": 1,
+              "yuz": 6
+            }
+          }
+        },
+        {
+          "widget": "addon",
+          "span": {
+            "w": 1,
+            "h": 1
+          },
+          "opt": {
+            "addon": "zar",
+            "set": {
+              "adet": 2,
+              "yuz": 6
+            }
+          }
+        },
+        {
+          "widget": "timer",
+          "span": {
+            "w": 1,
+            "h": 1
+          },
+          "opt": {
+            "presets": [
+              1,
+              2,
+              5
+            ]
+          }
+        },
+        {
+          "widget": "counter",
+          "span": {
+            "w": 1,
+            "h": 1
+          },
+          "label": "Tur"
+        },
+        {
+          "widget": "clock",
+          "span": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      ]
+    }
+  ],
+  "images": {}
+}

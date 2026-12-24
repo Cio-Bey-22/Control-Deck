@@ -330,3 +330,16 @@
 .pv { margin-top: auto; }
 .in { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: .35em; padding: .45em .6em; border-radius: .5em; border-left: .25em solid #5b8def; background: rgba(255, 255, 255, .09); cursor: pointer; }
 .light .in { background: rgba(0, 0, 0, .06); } .in i { font-style: normal; font-size: 1.3em; margin-right: .5em; } .in-t { -webkit-flex: 1; flex: 1; min-width: 0; line-height: 1.25; } .in-t b, .in-t span { display: block; word-wrap: break-word; } .in-t span { opacity: .75; font-size: .9em; } .in small { margin-left: .5em; opacity: .6; white-space: nowrap; }
+
+/* add-ons and radio */
+.wdg-addon { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 0; overflow: hidden; border-radius: inherit; }
+.ad-frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: light; }
+.rd-what { -webkit-flex: none; flex: none; margin-top: .4em; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-row { -webkit-flex: none; flex: none; margin-top: auto; }
+.wdg-radio .sld { -webkit-flex: none; flex: none; height: 1.9em; margin-top: .5em; border-radius: .6em; display: none; }
+.sh-big.wdg-radio .sld, .sh-tall.wdg-radio .sld { display: block; }
+.sh-one .rd-list, .sh-wide .rd-list { display: none; }
+.wdg-radio .sld-txt::before { content: '🔊 '; }
+.rd-list { -webkit-flex: 1; flex: 1; min-height: 0; margin-top: .8em; }
+.rd { padding: .5em .6em; margin-bottom: .25em; border-radius: .5em; background: rgba(255, 255, 255, .08); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.rd.on { background: rgba(61, 214, 140, .28); font-weight: 600; } .light .rd { background: rgba(0, 0, 0, .07); }

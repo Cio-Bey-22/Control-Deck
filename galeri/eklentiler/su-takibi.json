@@ -1,0 +1,24 @@
+{
+  "deck": "eklenti",
+  "id": "su-takibi",
+  "name": "Su takibi",
+  "icon": "💧",
+  "author": "Control Deck",
+  "version": "1.0",
+  "desc": "Bugün kaç bardak su içtin? Gece yarısı sıfırlanır.",
+  "size": {
+    "w": 1,
+    "h": 1
+  },
+  "reads": [],
+  "hosts": [],
+  "settings": [
+    {
+      "key": "hedef",
+      "type": "number",
+      "label": "Günlük hedef (bardak)",
+      "default": 8
+    }
+  ],
+  "html": "<style>\n  body { display: flex; align-items: center; justify-content: center; }\n  #su { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #2f8fe0; opacity: .75; transition: height .6s; }\n  #yazi { position: relative; text-align: center; font-size: 24vmin; font-weight: 700; line-height: 1.15; }\n  #yazi small { display: block; font-size: 9.5vmin; font-weight: 400; opacity: .9; }\n  #geri { position: absolute; right: 4vmin; top: 4vmin; width: 18vmin; height: 18vmin; line-height: 17vmin; border-radius: 50%; text-align: center; font-size: 11vmin; background: rgba(0, 0, 0, .3); color: #fff; }\n</style>\n<div id=\"su\"></div>\n<div id=\"yazi\"></div>\n<div id=\"geri\">−</div>\n<script>\n  const hedef = Math.max(1, Math.round(Number(deck.settings.hedef)) || 8);\n  const bugun = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };\n  const oku = (v) => (v && v.gun === bugun() ? Math.max(0, Math.round(Number(v.adet)) || 0) : 0);\n  let adet = 0;\n  function ciz() {\n    document.getElementById('su').style.height = Math.min(100, adet / hedef * 100) + '%';\n    document.getElementById('yazi').innerHTML = adet + ' / ' + hedef + '<small>' + (adet >= hedef ? 'Bugünlük tamam 🎉' : '💧 bardak su') + '</small>';\n  }\n  function degis(d) { adet = Math.max(0, oku({ gun: gun, adet: adet }) + d); gun = bugun(); ciz(); deck.save({ gun: gun, adet: adet }); }\n  let gun = bugun();\n  adet = oku(deck.saved);\n  document.addEventListener('click', (e) => degis(e.target.id === 'geri' ? -1 : 1));\n  deck.on('saved', (v) => { adet = oku(v); ciz(); });\n  setInterval(() => { if (gun !== bugun()) { gun = bugun(); adet = 0; ciz(); } }, 60000); // yeni gün, boş bardak\n  ciz();\n</script>\n"
+}

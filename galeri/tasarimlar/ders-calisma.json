@@ -1,0 +1,167 @@
+{
+  "deck": "tasarim",
+  "format": 1,
+  "author": "Control Deck",
+  "name": "Ders çalışma",
+  "icon": "📚",
+  "desc": "Pomodoro, yapılacaklar, su takibi, nefes molası ve sakin bir görünüm.",
+  "grid": {
+    "columns": 5,
+    "rows": 3
+  },
+  "style": {
+    "background": "#0d1a12",
+    "keyColor": "#1f3a2b",
+    "radius": 22,
+    "gap": 12,
+    "font": "round"
+  },
+  "addons": [
+    {
+      "deck": "eklenti",
+      "id": "nefes",
+      "name": "Nefes egzersizi",
+      "icon": "🫧",
+      "author": "Control Deck",
+      "version": "1.0",
+      "desc": "Büyüyüp küçülen daireyle nefes al, tut, ver.",
+      "size": {
+        "w": 1,
+        "h": 1
+      },
+      "reads": [],
+      "hosts": [],
+      "settings": [
+        {
+          "key": "ritim",
+          "type": "select",
+          "label": "Ritim",
+          "default": "4-4-4-4 (sakinleş)",
+          "options": [
+            "4-4-4-4 (sakinleş)",
+            "4-7-8 (uyku)",
+            "5-5 (denge)"
+          ]
+        },
+        {
+          "key": "renk",
+          "type": "color",
+          "label": "Renk",
+          "default": "#3dd68c"
+        }
+      ],
+      "html": "<style>\n  body { display: flex; align-items: center; justify-content: center; }\n  #daire { position: absolute; width: 78vmin; height: 78vmin; left: 50%; top: 50%; margin: -39vmin 0 0 -39vmin; border-radius: 50%; opacity: .55; transform: scale(.45); transition: transform linear; }\n  #yazi { position: relative; text-align: center; font-size: 11vmin; font-weight: 600; }\n  #yazi small { display: block; font-size: 17vmin; font-weight: 300; }\n</style>\n<div id=\"daire\"></div>\n<div id=\"yazi\">Başla</div>\n<script>\n  const YOL = { '4-4-4-4 (sakinleş)': [4, 4, 4, 4], '4-7-8 (uyku)': [4, 7, 8, 0], '5-5 (denge)': [5, 0, 5, 0] };\n  const sure = YOL[deck.settings.ritim] || YOL['4-4-4-4 (sakinleş)'];\n  const AD = ['Nefes al', 'Tut', 'Ver', 'Tut'];\n  const daire = document.getElementById('daire'), yazi = document.getElementById('yazi');\n  daire.style.background = deck.settings.renk || '#3dd68c';\n  let saat = null;\n\n  function dur() {\n    clearTimeout(saat);\n    saat = null;\n    daire.style.transitionDuration = '.6s';\n    daire.style.transform = 'scale(.45)';\n    yazi.textContent = 'Başla';\n  }\n  function adim(i, kalan) {\n    if (!sure[i]) { adim((i + 1) % 4, sure[(i + 1) % 4]); return; }\n    if (kalan === sure[i] && i !== 1 && i !== 3) {\n      daire.style.transitionDuration = sure[i] + 's';\n      daire.style.transform = i === 0 ? 'scale(1)' : 'scale(.45)';\n    }\n    yazi.innerHTML = AD[i] + '<small>' + kalan + '</small>';\n    saat = setTimeout(() => { if (kalan > 1) adim(i, kalan - 1); else adim((i + 1) % 4, sure[(i + 1) % 4]); }, 1000);\n  }\n  document.addEventListener('click', () => { if (saat) dur(); else adim(0, sure[0]); });\n</script>\n"
+    },
+    {
+      "deck": "eklenti",
+      "id": "su-takibi",
+      "name": "Su takibi",
+      "icon": "💧",
+      "author": "Control Deck",
+      "version": "1.0",
+      "desc": "Bugün kaç bardak su içtin? Gece yarısı sıfırlanır.",
+      "size": {
+        "w": 1,
+        "h": 1
+      },
+      "reads": [],
+      "hosts": [],
+      "settings": [
+        {
+          "key": "hedef",
+          "type": "number",
+          "label": "Günlük hedef (bardak)",
+          "default": 8
+        }
+      ],
+      "html": "<style>\n  body { display: flex; align-items: center; justify-content: center; }\n  #su { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #2f8fe0; opacity: .75; transition: height .6s; }\n  #yazi { position: relative; text-align: center; font-size: 24vmin; font-weight: 700; line-height: 1.15; }\n  #yazi small { display: block; font-size: 9.5vmin; font-weight: 400; opacity: .9; }\n  #geri { position: absolute; right: 4vmin; top: 4vmin; width: 18vmin; height: 18vmin; line-height: 17vmin; border-radius: 50%; text-align: center; font-size: 11vmin; background: rgba(0, 0, 0, .3); color: #fff; }\n</style>\n<div id=\"su\"></div>\n<div id=\"yazi\"></div>\n<div id=\"geri\">−</div>\n<script>\n  const hedef = Math.max(1, Math.round(Number(deck.settings.hedef)) || 8);\n  const bugun = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };\n  const oku = (v) => (v && v.gun === bugun() ? Math.max(0, Math.round(Number(v.adet)) || 0) : 0);\n  let adet = 0;\n  function ciz() {\n    document.getElementById('su').style.height = Math.min(100, adet / hedef * 100) + '%';\n    document.getElementById('yazi').innerHTML = adet + ' / ' + hedef + '<small>' + (adet >= hedef ? 'Bugünlük tamam 🎉' : '💧 bardak su') + '</small>';\n  }\n  function degis(d) { adet = Math.max(0, oku({ gun: gun, adet: adet }) + d); gun = bugun(); ciz(); deck.save({ gun: gun, adet: adet }); }\n  let gun = bugun();\n  adet = oku(deck.saved);\n  document.addEventListener('click', (e) => degis(e.target.id === 'geri' ? -1 : 1));\n  deck.on('saved', (v) => { adet = oku(v); ciz(); });\n  setInterval(() => { if (gun !== bugun()) { gun = bugun(); adet = 0; ciz(); } }, 60000); // yeni gün, boş bardak\n  ciz();\n</script>\n"
+    }
+  ],
+  "pages": [
+    {
+      "name": "Ders",
+      "buttons": [
+        {
+          "widget": "timer",
+          "span": {
+            "w": 2,
+            "h": 2
+          },
+          "opt": {
+            "mode": "pomodoro"
+          }
+        },
+        null,
+        {
+          "widget": "todo",
+          "span": {
+            "w": 2,
+            "h": 2
+          },
+          "label": "Bugün"
+        },
+        null,
+        {
+          "widget": "addon",
+          "span": {
+            "w": 1,
+            "h": 1
+          },
+          "opt": {
+            "addon": "su-takibi",
+            "set": {
+              "hedef": 8
+            }
+          }
+        },
+        null,
+        null,
+        null,
+        null,
+        {
+          "widget": "addon",
+          "span": {
+            "w": 1,
+            "h": 1
+          },
+          "opt": {
+            "addon": "nefes",
+            "set": {
+              "ritim": "4-4-4-4 (sakinleş)",
+              "renk": "#3dd68c"
+            }
+          }
+        },
+        {
+          "widget": "note",
+          "span": {
+            "w": 2,
+            "h": 1
+          },
+          "label": "Not"
+        },
+        null,
+        {
+          "widget": "media",
+          "span": {
+            "w": 2,
+            "h": 1
+          },
+          "action": {
+            "type": "media",
+            "key": "playpause"
+          }
+        },
+        null,
+        {
+          "widget": "clock",
+          "span": {
+            "w": 1,
+            "h": 1
+          }
+        }
+      ]
+    }
+  ],
+  "images": {}
+}

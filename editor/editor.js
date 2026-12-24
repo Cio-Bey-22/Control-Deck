@@ -20,12 +20,13 @@ const ACTION_TYPES = [
   ['audio', '🎚️ Ses aygıtı, mikrofon, program sesi'],
   ['system', '⏻ Güç, kilit, ekran, güç planı'],
   ['wol', '⏰ Ağdaki başka bir bilgisayarı uyandır'],
+  ['play', '🎵 Ses dosyası çal'],
   ['panel', '✨ Panelin kendisi (ışık, genel bakış, karart)'],
   ['cycle', '🔂 Sırayla (her basışta sıradaki eylem)'],
 ];
 const STEP_TYPES = ACTION_TYPES.filter(([t]) => !['macro', 'page', 'panel', 'cycle'].includes(t)).concat([['wait', '⏱️ Bekle']]);
 const TOGGLE_TYPES = ACTION_TYPES.filter(([t]) => t !== 'page' && t !== 'panel');
-const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️', system: '⏻', cycle: '🔂', wol: '⏰', panel: '✨' };
+const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️', system: '⏻', cycle: '🔂', wol: '⏰', panel: '✨', play: '🎵' };
 const DEFAULT_ACTION = {
   open: () => ({ type: 'open', target: '' }),
   keys: () => ({ type: 'keys', keys: '' }),
@@ -43,6 +44,7 @@ const DEFAULT_ACTION = {
   system: () => ({ type: 'system', do: 'lock' }),
   wol: () => ({ type: 'wol', mac: '' }),
   panel: () => ({ type: 'panel', do: 'light' }),
+  play: () => ({ type: 'play', file: '' }),
   cycle: () => ({ type: 'cycle', steps: [{ type: 'keys', keys: '' }, { type: 'keys', keys: '' }] }),
 };
 const AUDIO_DO = [
@@ -165,7 +167,7 @@ const keysBtn = (label, icon, keys, extra) => () => btn(label, icon, { type: 'ke
 const mediaBtn = (label, icon, key, repeat) => () => btn(label, icon, Object.assign({ type: 'media', key }, repeat ? { repeat } : {}), { color: '#1e7a4c' });
 
 // tiles with something of their own to remember (a running timer, a note): each gets an id
-const OWN_TILES = ['timer', 'note', 'todo', 'counter'];
+const OWN_TILES = ['timer', 'note', 'todo', 'counter', 'addon'];
 const newId = () => Math.random().toString(36).slice(2, 10);
 const ownOpt = (type, opt) => {
   const o = Object.assign({}, opt, OWN_TILES.includes(type) ? { id: newId() } : {});
@@ -206,6 +208,9 @@ const LIBRARY = [
     { icon: '🎵', name: 'Şu an çalan', desc: 'Şarkı, kapak; basınca oynat / duraklat', widget: 'media', make: () => ({ widget: 'media', action: { type: 'media', key: 'playpause' } }) },
     tile('player', '🎛️', 'Medya kumandası', 'Önceki, oynat, sonraki; çubuktan sarma, oynatıcı seçme', 2, 2),
     tile('lyrics', '🎤', 'Şarkı sözleri', 'Çalan şarkının sözleri, söylenen satır parlak', 2, 2),
+    tile('radio', '📻', 'İnternet radyosu', 'Bilgisayarda çalar; adıyla aranır', 2, 2, null, 'pickRadio'),
+    { icon: '🎵', name: 'Ses dosyası çal', desc: 'mp3, wav… bilgisayarın hoparlöründen', make: () => btn('Ses', '🎵', { type: 'play', file: '' }, { color: '#2b6cb0' }), then: 'f-file' },
+    { icon: '🎺', name: 'Ses paneli yap', desc: 'Birkaç ses dosyası seç, her biri bir buton olsun', special: 'sounds' },
     tile('msleep', '🌙', 'Müzik uyku zamanlayıcısı', 'Süre bitince müzik yavaşça susar', 1, 1),
   ]],
   ['Günlük', [
@@ -302,6 +307,9 @@ const LIBRARY = [
     { icon: '🌑', name: 'Paneli karart', desc: 'Dokunana kadar siyah ekran', make: () => btn('Karart', '🌑', { type: 'panel', do: 'dark' }) },
     { icon: '🔁', name: 'Makro', desc: 'Birkaç eylem art arda, tek basışta', make: () => btn('Makro', '🔁', DEFAULT_ACTION.macro()) },
     { icon: '🔂', name: 'Sırayla geçen buton', desc: 'Her basışta listedeki sıradaki eylem', make: () => btn('Sırayla', '🔂', DEFAULT_ACTION.cycle()) },
+  ]],
+  ['Eklentiler', [
+    tile('addon', '🧩', 'Eklenti', 'Galeriden ya da kendi yazdığın kutucuk', 1, 1, null, 'pickAddon'),
   ]],
   ['Script ve otomasyon', [
     tile('push', '📈', 'Dışarıdan gelen değer', 'Kendi scriptin bir sayı ya da yazı gönderir', 1, 1, null, 'f-key'),
@@ -564,6 +572,7 @@ function clean(data) {
     if (!p.hidden) delete p.hidden;
     if (!p.stay) delete p.stay;
     if (!p.rotate) delete p.rotate;
+    if (!p.on) delete p.on;
     p.buttons = p.buttons.map((b) => b || null);
     while (p.buttons.length && !p.buttons[p.buttons.length - 1]) p.buttons.pop();
     for (const b of p.buttons) {
@@ -970,6 +979,7 @@ function renderPageHead() {
   $('#page-stay').checked = !!curPage().stay;
   $('#page-stay-wrap').hidden = !(S.data.panel && S.data.panel.idleHome > 0);
   $('#page-rotate').checked = !!curPage().rotate;
+  $('#page-on').value = curPage().on || '';
   $('#page-rotate-wrap').hidden = !(S.data.panel && S.data.panel.rotate > 0);
 }
 
@@ -1295,8 +1305,8 @@ function startDrag(p) {
     size = { w: r.width, h: r.height };
     p.dx = size.w / 2;
     p.dy = size.h / 2;
-    content = p.item.special === 'folder'
-      ? keyNode({ label: 'Klasör', icon: '📂', color: '#3c3f8f' })
+    content = p.item.special
+      ? keyNode(p.item.special === 'folder' ? { label: 'Klasör', icon: '📂', color: '#3c3f8f' } : { label: p.item.name, icon: p.item.icon, color: '#2b6cb0' })
       : keyNode(p.item.make());
   }
   p.ghost = h('div', { class: 'cell drag-ghost', style: `width:${size.w}px;height:${size.h}px;border-radius:${S.data.style.radius * 0.7}px` }, content);
@@ -1631,7 +1641,7 @@ function deselect() {
 }
 
 function addFromLibrary(item) {
-  if (S.area && item.special !== 'folder') {
+  if (S.area && !item.special) {
     fillArea(item.make());
     if (item.then) requestAnimationFrame(() => runThen(item.then));
     return;
@@ -1649,6 +1659,7 @@ function addFromLibrary(item) {
 function placeLibrary(item, index) {
   S.area = null;
   if (item.special === 'folder') { createFolder(index, false); return; }
+  if (item.special === 'sounds') { makeSoundBoard(); return; } // in gallery.js
   const page = curPage();
   const old = page.buttons[index];
   const b = item.make();
@@ -1673,6 +1684,7 @@ function runThen(then) {
     pickGame((g) => edit(() => { b.action = g.action; b.label = g.name; if (g.icon) { b.icon = g.icon; b.fill = true; } }, { after: () => { renderGrid(); renderInspector(); } }));
   } else if (then === 'pickGuild') { const el = $('#pick-guild'); if (el) el.click(); }
   else if (then === 'pickPlace' || then === 'pickCity') { const el = $('#pick-place'); if (el) el.click(); }
+  else if (then === 'pickRadio' || then === 'pickAddon') { const el = $(then === 'pickRadio' ? '#pick-radio' : '#pick-addon'); if (el && !(then === 'pickAddon' && (S.addons || []).length)) el.click(); }
   else if (/^f-/.test(then)) focus('#' + then);
   else if (then === 'date') focus('#f-date');
   else if (['pickSound', 'pickSteam', 'pickChannel', 'pickOutput', 'pickAudioApp', 'pickProfile'].includes(then)) {
@@ -1878,6 +1890,8 @@ const WIDGET_HINT = {
   bright: 'Monitörün kendi parlaklığını değiştirir. Monitörün menüsünde "DDC/CI" açık olmalı; bazı monitörler ve televizyonlar desteklemez.',
   cmd: 'Komut bu bilgisayarda gizli çalışır, çıktısı kutucukta görünür; dokununca hemen yenilenir. En çok 20 saniye bekler.',
   msleep: 'Süre bitince ses yarım dakikada kısılır, müzik durdurulur, sonra ses eski seviyesine döner. Panel kapalı olsa da çalışır.',
+  addon: 'Başkalarının yazdığı ya da kendi yazdığın kutucuk. Kilitli bir çerçevede çalışır: butonlarını, PIN\'ini ve dosyalarını göremez, izin verdiğin siteler dışında internete soramaz.',
+  radio: 'Radyo bu bilgisayarda çalar. Bütün radyo kutucukları aynı radyoyu yönetir. Tek karede çal / durdur, büyük kutucukta liste ve ses ayarı da görünür. Radyo adları radio-browser.info\'dan aranır.',
   push: 'Kendi scriptin ya da başka bir program buraya bir değer gönderir. Önce ⚙️ Ayarlar → Webhook\'u aç; örnek komut da orada.',
   inbox: 'Scriptlerin gönderdiği son 20 bildirim; dokununca silinir. Bildirim gelince panelde ayrıca uyarı çıkar. Önce ⚙️ Ayarlar → Webhook\'u aç.',
   devices: 'Bilgisayardaki ses çıkışları ya da mikrofonlar; dokunduğun aygıt kullanılmaya başlar (oyunlar, müzik ve Discord için birlikte). Kullanılan yeşil çerçeveli görünür.',
@@ -2461,7 +2475,7 @@ function renderAction(wrap, a, opts = {}) {
   const builders = {
     open: openFields, keys: keysFields, media: mediaFields, text: textFields, cmd: cmdFields, macro: macroFields, page: pageFields,
     obs: obsFields, wait: waitFields, soundpad: soundpadFields, steam: steamFields, discord: discordFields, audio: audioFields,
-    system: systemFields, cycle: macroFields, wol: wolFields, panel: panelFields,
+    system: systemFields, cycle: macroFields, wol: wolFields, panel: panelFields, play: (...args) => playFields(...args), // in gallery.js
   };
   const build = builders[a.type];
   if (build) build(body, a, Object.assign({}, opts, { rerender }));
@@ -3432,6 +3446,7 @@ async function importFile(e, closeModal) {
   if (!file) return;
   let data;
   try { data = JSON.parse(await file.text()); } catch (err) { toast('Dosya okunamadı: ' + err.message, true); return; }
+  if (data && data.deck) { if (closeModal) closeModal(); openPackage({ text: JSON.stringify(data) }); return; } // a design or an add-on: see gallery.js
   if (!data || !Array.isArray(data.pages)) { toast('Bu bir Control Deck buton dosyası değil', true); return; }
   if (!confirm('Bütün butonlar bu dosyadakilerle değişsin mi? (Ctrl+Z ile geri alabilirsin)')) return;
   edit(() => { S.data = normalize(data); S.page = 0; S.sel = null; });
@@ -3487,6 +3502,10 @@ $('#page-stay').addEventListener('change', (e) => edit(() => {
   if (e.target.checked) curPage().stay = true;
   else delete curPage().stay;
 }, { after: null }));
+$('#page-on').addEventListener('change', (e) => edit(() => {
+  if (e.target.value) curPage().on = e.target.value;
+  else delete curPage().on;
+}, { after: renderSide }));
 $('#page-rotate').addEventListener('change', (e) => edit(() => {
   if (e.target.checked) curPage().rotate = true;
   else delete curPage().rotate;

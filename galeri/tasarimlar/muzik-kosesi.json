@@ -1,0 +1,93 @@
+{
+  "deck": "tasarim",
+  "format": 1,
+  "author": "Control Deck",
+  "name": "Müzik köşesi",
+  "icon": "🎧",
+  "desc": "Kapaklı kumanda, şarkı sözleri, program sesleri ve uyku zamanlayıcısı.",
+  "grid": {
+    "columns": 6,
+    "rows": 3
+  },
+  "style": {
+    "background": "#0b0d14",
+    "keyColor": "#1b2030",
+    "radius": 24,
+    "gap": 12,
+    "tint": true
+  },
+  "pages": [
+    {
+      "name": "Müzik",
+      "buttons": [
+        {
+          "widget": "player",
+          "span": {
+            "w": 2,
+            "h": 2
+          }
+        },
+        null,
+        {
+          "widget": "lyrics",
+          "span": {
+            "w": 2,
+            "h": 3
+          }
+        },
+        null,
+        {
+          "widget": "mixer",
+          "span": {
+            "w": 2,
+            "h": 2
+          }
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "label": "Sesi kıs",
+          "icon": "🔉",
+          "action": {
+            "type": "media",
+            "key": "voldown",
+            "repeat": 5
+          }
+        },
+        {
+          "label": "Sesi aç",
+          "icon": "🔊",
+          "action": {
+            "type": "media",
+            "key": "volup",
+            "repeat": 5
+          }
+        },
+        null,
+        null,
+        {
+          "widget": "msleep",
+          "span": {
+            "w": 1,
+            "h": 1
+          }
+        },
+        {
+          "label": "Sessiz",
+          "icon": "🔇",
+          "action": {
+            "type": "media",
+            "key": "mute"
+          }
+        }
+      ]
+    }
+  ],
+  "images": {},
+  "addons": []
+}

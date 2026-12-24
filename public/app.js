@@ -500,9 +500,14 @@
   function visiblePages() {
     var out = [];
     var pages = state.config.pages;
-    for (var i = 0; i < pages.length; i++) if (!pages[i].hidden) out.push(i);
+    for (var i = 0; i < pages.length; i++) if (!pages[i].hidden && (!pages[i].on || pages[i].on === deviceKind())) out.push(i);
+    // nothing for this device: better every page than none
+    if (!out.length) for (var k = 0; k < pages.length; k++) if (!pages[k].hidden) out.push(k);
     return out;
   }
+
+  /** 'phone' or 'tablet' (anything bigger too), by the short side of the screen. */
+  function deviceKind() { return Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet'; }
 
   function renderTabs(st) {
     tabs.innerHTML = '';
@@ -947,9 +952,18 @@
       if (!state.config || !keyFrom(w)) return Promise.resolve({ ok: false });
       return sendTo(whereIs(w), op, key, value);
     },
+    // an add-on's questions: a refusal is the add-on's business, no red message for it
+    ask: function (w, op, value) {
+      if (!state.config || !keyFrom(w)) return Promise.resolve({ ok: false });
+      var to = whereIs(w);
+      return api('POST', '/api/control', { v: to.v, page: to.page, index: to.index, op: op, key: '', value: value }, 20000);
+    },
+    awake: function () { state.lastTouch = Date.now(); },
     tick: function () { state.lastTouch = Date.now(); unlockAudio(); tick(); },
     buzz: function () { if (navigator.vibrate) navigator.vibrate(20); }
   };
+
+  DeckWidgets.ui.addonAsk = window.DeckPanel.ask;
 
   // ---------- typing: a box at the top of the screen, above the on-screen keyboard ----------
 
@@ -1501,7 +1515,7 @@
     if (!(o.rotate > 0) || state.rule || idle < Math.max(10, o.rotate)) return false;
     var pages = state.config.pages;
     var list = [];
-    for (var i = 0; i < pages.length; i++) if (pages[i].rotate) list.push(i);
+    for (var i = 0; i < pages.length; i++) if (pages[i].rotate && (!pages[i].on || pages[i].on === deviceKind())) list.push(i);
     if (list.length < 2) return false;
     if (now - state.turned < o.rotate * 1000 || state.press || state.ctl || state.ptt) return true;
     state.trail = [];

@@ -1,0 +1,104 @@
+{
+  "items": [
+    {
+      "file": "tasarimlar/ders-calisma.json",
+      "kind": "tasarim",
+      "name": "Ders çalışma",
+      "icon": "📚",
+      "author": "Control Deck",
+      "desc": "Pomodoro, yapılacaklar, su takibi, nefes molası ve sakin bir görünüm."
+    },
+    {
+      "file": "tasarimlar/muzik-kosesi.json",
+      "kind": "tasarim",
+      "name": "Müzik köşesi",
+      "icon": "🎧",
+      "author": "Control Deck",
+      "desc": "Kapaklı kumanda, şarkı sözleri, program sesleri ve uyku zamanlayıcısı."
+    },
+    {
+      "file": "tasarimlar/oyun-gecesi.json",
+      "kind": "tasarim",
+      "name": "Oyun gecesi",
+      "icon": "🎲",
+      "author": "Control Deck",
+      "desc": "Masa oyunları için zar, skor tablosu, karar çarkı ve kum saati yerine zamanlayıcı."
+    },
+    {
+      "file": "tasarimlar/windows-kisayollari.json",
+      "kind": "tasarim",
+      "name": "Windows kısayolları",
+      "icon": "🪟",
+      "author": "Control Deck",
+      "desc": "Pencere yerleştirme, ekran alıntısı, sanal masaüstleri ve düzenleme tuşları."
+    },
+    {
+      "file": "tasarimlar/yayinci.json",
+      "kind": "tasarim",
+      "name": "Yayıncı",
+      "icon": "🎥",
+      "author": "Control Deck",
+      "desc": "OBS sahneleri, yayın ve kayıt, mikrofon, sohbete bakarken müzik. OBS bağlantısını Ayarlar'dan aç."
+    },
+    {
+      "file": "eklentiler/karar-carki.json",
+      "kind": "eklenti",
+      "name": "Karar çarkı",
+      "icon": "🎡",
+      "author": "Control Deck",
+      "desc": "Seçenekleri yaz, çark karar versin.",
+      "id": "karar-carki",
+      "version": "1.0"
+    },
+    {
+      "file": "eklentiler/nefes.json",
+      "kind": "eklenti",
+      "name": "Nefes egzersizi",
+      "icon": "🫧",
+      "author": "Control Deck",
+      "desc": "Büyüyüp küçülen daireyle nefes al, tut, ver.",
+      "id": "nefes",
+      "version": "1.0"
+    },
+    {
+      "file": "eklentiler/skor-tablosu.json",
+      "kind": "eklenti",
+      "name": "Skor tablosu",
+      "icon": "🏆",
+      "author": "Control Deck",
+      "desc": "İki takım; dokununca sayı artar, her cihazda aynı görünür.",
+      "id": "skor-tablosu",
+      "version": "1.0"
+    },
+    {
+      "file": "eklentiler/son-depremler.json",
+      "kind": "eklenti",
+      "name": "Son depremler",
+      "icon": "🌍",
+      "author": "Control Deck",
+      "desc": "Türkiye ve çevresindeki son depremler. Kaynak: EMSC (seismicportal.eu).",
+      "id": "son-depremler",
+      "version": "1.0"
+    },
+    {
+      "file": "eklentiler/su-takibi.json",
+      "kind": "eklenti",
+      "name": "Su takibi",
+      "icon": "💧",
+      "author": "Control Deck",
+      "desc": "Bugün kaç bardak su içtin? Gece yarısı sıfırlanır.",
+      "id": "su-takibi",
+      "version": "1.0"
+    },
+    {
+      "file": "eklentiler/zar.json",
+      "kind": "eklenti",
+      "name": "Zar",
+      "icon": "🎲",
+      "author": "Control Deck",
+      "desc": "Dokun, at. 1-6 zar, istediğin kadar yüz.",
+      "id": "zar",
+      "version": "1.0"
+    }
+  ]
+}

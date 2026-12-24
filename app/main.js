@@ -20,6 +20,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   let deck = null;
+  let player = null;
   let win = null;
   let tray = null;
   let quitting = false;
@@ -221,7 +222,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   // closes the keyboard helper and the server; the updater may still run its installer on "quit"
-  app.on('will-quit', () => { if (deck) deck.stop(); });
+  app.on('will-quit', () => { if (player) player.close(); if (deck) deck.stop(); });
 
   app.on('second-instance', showWindow);
   app.on('window-all-closed', () => { /* keep running in the tray */ });
@@ -258,7 +259,9 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     try {
       const { createDeck } = require('../lib/deck');
-      deck = createDeck({ dataDir: SEPARATE_DATA || undefined });
+      const { Player } = require('./player');
+      player = new Player();
+      deck = createDeck({ dataDir: SEPARATE_DATA || undefined, player });
       await deck.start();
     } catch (e) {
       dialog.showErrorBox('Control Deck başlatılamadı', e.message);

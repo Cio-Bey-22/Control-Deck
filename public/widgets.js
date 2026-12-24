@@ -777,7 +777,8 @@
     var list = (root || document).querySelectorAll('.wdg');
     for (var i = 0; i < list.length; i++) {
       var b = list[i].deckButton;
-      if (b && !(onlyStats && (EXT[b.widget] || AUDIO[b.widget]))) draw(list[i]);
+      var live = b && EXT[b.widget] && EXT[b.widget].live;
+      if (b && !(onlyStats && ((EXT[b.widget] && !(live && live.indexOf('stats') >= 0)) || AUDIO[b.widget]))) draw(list[i]);
     }
   }
 
@@ -915,6 +916,8 @@
       live: live, div: div, head: head, ctl: ctl, slider: slider, feed: feed, setText: setText, syncRows: syncRows, muteGlyph: muteGlyph,
       two: two, mmss: mmss, pcNow: pcNow, artUrl: artUrl, spanOf: spanOf, titleOf: titleOf, squeeze: squeeze,
       coverUrl: function (k) { return coverBase + 'k=' + k; },
+      addonUrl: function (tk) { return coverBase.replace('/cover?', '/addon?') + 'k=' + encodeURIComponent(tk); },
+      stats: function () { return latest; },
       photoUrl: function (tk, n) { return coverBase.replace('/cover?', '/photo?') + 'k=' + encodeURIComponent(tk) + '&n=' + n; }, DAYS: DAYS, MONTHS: MONTHS
     }
   };

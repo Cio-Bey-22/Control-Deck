@@ -1,0 +1,35 @@
+{
+  "deck": "eklenti",
+  "id": "nefes",
+  "name": "Nefes egzersizi",
+  "icon": "🫧",
+  "author": "Control Deck",
+  "version": "1.0",
+  "desc": "Büyüyüp küçülen daireyle nefes al, tut, ver.",
+  "size": {
+    "w": 1,
+    "h": 1
+  },
+  "reads": [],
+  "hosts": [],
+  "settings": [
+    {
+      "key": "ritim",
+      "type": "select",
+      "label": "Ritim",
+      "default": "4-4-4-4 (sakinleş)",
+      "options": [
+        "4-4-4-4 (sakinleş)",
+        "4-7-8 (uyku)",
+        "5-5 (denge)"
+      ]
+    },
+    {
+      "key": "renk",
+      "type": "color",
+      "label": "Renk",
+      "default": "#3dd68c"
+    }
+  ],
+  "html": "<style>\n  body { display: flex; align-items: center; justify-content: center; }\n  #daire { position: absolute; width: 78vmin; height: 78vmin; left: 50%; top: 50%; margin: -39vmin 0 0 -39vmin; border-radius: 50%; opacity: .55; transform: scale(.45); transition: transform linear; }\n  #yazi { position: relative; text-align: center; font-size: 11vmin; font-weight: 600; }\n  #yazi small { display: block; font-size: 17vmin; font-weight: 300; }\n</style>\n<div id=\"daire\"></div>\n<div id=\"yazi\">Başla</div>\n<script>\n  const YOL = { '4-4-4-4 (sakinleş)': [4, 4, 4, 4], '4-7-8 (uyku)': [4, 7, 8, 0], '5-5 (denge)': [5, 0, 5, 0] };\n  const sure = YOL[deck.settings.ritim] || YOL['4-4-4-4 (sakinleş)'];\n  const AD = ['Nefes al', 'Tut', 'Ver', 'Tut'];\n  const daire = document.getElementById('daire'), yazi = document.getElementById('yazi');\n  daire.style.background = deck.settings.renk || '#3dd68c';\n  let saat = null;\n\n  function dur() {\n    clearTimeout(saat);\n    saat = null;\n    daire.style.transitionDuration = '.6s';\n    daire.style.transform = 'scale(.45)';\n    yazi.textContent = 'Başla';\n  }\n  function adim(i, kalan) {\n    if (!sure[i]) { adim((i + 1) % 4, sure[(i + 1) % 4]); return; }\n    if (kalan === sure[i] && i !== 1 && i !== 3) {\n      daire.style.transitionDuration = sure[i] + 's';\n      daire.style.transform = i === 0 ? 'scale(1)' : 'scale(.45)';\n    }\n    yazi.innerHTML = AD[i] + '<small>' + kalan + '</small>';\n    saat = setTimeout(() => { if (kalan > 1) adim(i, kalan - 1); else adim((i + 1) % 4, sure[(i + 1) % 4]); }, 1000);\n  }\n  document.addEventListener('click', () => { if (saat) dur(); else adim(0, sure[0]); });\n</script>\n"
+}

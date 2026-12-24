@@ -1,0 +1,141 @@
+{
+  "deck": "tasarim",
+  "format": 1,
+  "author": "Control Deck",
+  "name": "Yayıncı",
+  "icon": "🎥",
+  "desc": "OBS sahneleri, yayın ve kayıt, mikrofon, sohbete bakarken müzik. OBS bağlantısını Ayarlar'dan aç.",
+  "grid": {
+    "columns": 5,
+    "rows": 3
+  },
+  "style": {
+    "background": "#120a1f",
+    "keyColor": "#2a1a45",
+    "radius": 20,
+    "gap": 12
+  },
+  "pages": [
+    {
+      "name": "Yayın",
+      "buttons": [
+        {
+          "widget": "obs",
+          "span": {
+            "w": 2,
+            "h": 2
+          }
+        },
+        null,
+        {
+          "label": "Yayın",
+          "icon": "🔴",
+          "action": {
+            "type": "obs",
+            "request": "ToggleStream"
+          },
+          "color": "#9b2c2c"
+        },
+        {
+          "label": "Kayıt",
+          "icon": "⏺️",
+          "action": {
+            "type": "obs",
+            "request": "ToggleRecord"
+          },
+          "color": "#b7791f"
+        },
+        {
+          "widget": "volume",
+          "span": {
+            "w": 1,
+            "h": 2
+          },
+          "target": "master"
+        },
+        null,
+        null,
+        {
+          "label": "Mikrofon açık",
+          "icon": "🎙️",
+          "action": {
+            "type": "audio",
+            "do": "mic",
+            "state": "on"
+          },
+          "color": "#2f855a",
+          "toggle": {
+            "label": "Mikrofon kapalı",
+            "icon": "🔇",
+            "color": "#9b2c2c",
+            "action": {
+              "type": "audio",
+              "do": "mic",
+              "state": "off"
+            }
+          }
+        },
+        {
+          "label": "Sanal kamera",
+          "icon": "📷",
+          "action": {
+            "type": "obs",
+            "request": "ToggleVirtualCam"
+          },
+          "color": "#2b6cb0"
+        },
+        null,
+        {
+          "widget": "media",
+          "span": {
+            "w": 2,
+            "h": 1
+          },
+          "action": {
+            "type": "media",
+            "key": "playpause"
+          }
+        },
+        null,
+        {
+          "label": "Sonraki",
+          "icon": "⏭️",
+          "action": {
+            "type": "media",
+            "key": "next"
+          }
+        },
+        {
+          "label": "Acil sessiz",
+          "icon": "🚨",
+          "action": {
+            "type": "audio",
+            "do": "panic"
+          },
+          "color": "#9b2c2c",
+          "toggle": {
+            "label": "Sesi geri aç",
+            "icon": "🔊",
+            "color": "#2f855a",
+            "action": {
+              "type": "audio",
+              "do": "unpanic"
+            }
+          }
+        },
+        {
+          "widget": "timer",
+          "span": {
+            "w": 1,
+            "h": 1
+          },
+          "opt": {
+            "mode": "watch"
+          }
+        }
+      ]
+    }
+  ],
+  "images": {},
+  "addons": []
+}

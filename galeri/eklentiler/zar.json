@@ -1,0 +1,30 @@
+{
+  "deck": "eklenti",
+  "id": "zar",
+  "name": "Zar",
+  "icon": "🎲",
+  "author": "Control Deck",
+  "version": "1.0",
+  "desc": "Dokun, at. 1-6 zar, istediğin kadar yüz.",
+  "size": {
+    "w": 1,
+    "h": 1
+  },
+  "reads": [],
+  "hosts": [],
+  "settings": [
+    {
+      "key": "adet",
+      "type": "number",
+      "label": "Kaç zar?",
+      "default": 1
+    },
+    {
+      "key": "yuz",
+      "type": "number",
+      "label": "Kaç yüzlü?",
+      "default": 6
+    }
+  ],
+  "html": "<style>\n  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }\n  #zarlar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }\n  .zar { width: var(--b); height: var(--b); margin: 2vmin; border-radius: 18%; background: #fff; color: #15181f; display: flex; align-items: center; justify-content: center; font-size: calc(var(--b) * .5); font-weight: 700; }\n  .zar svg { width: 100%; height: 100%; }\n  .don .zar { animation: don .45s ease-out; }\n  @keyframes don { 0% { transform: rotate(-200deg) scale(.5); } 70% { transform: rotate(14deg) scale(1.06); } 100% { transform: none; } }\n  #toplam { font-size: 11vmin; opacity: .8; margin-top: 2vmin; }\n</style>\n<div id=\"zarlar\"></div>\n<div id=\"toplam\"></div>\n<script>\n  const adet = Math.max(1, Math.min(6, Math.round(Number(deck.settings.adet)) || 1));\n  const yuz = Math.max(2, Math.min(100, Math.round(Number(deck.settings.yuz)) || 6));\n  const NOKTA = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };\n  const kutu = document.getElementById('zarlar');\n  kutu.style.setProperty('--b', [0, 62, 42, 38, 36, 28, 28][adet] + 'vmin');\n\n  function yaz(sayilar, don) {\n    kutu.className = '';\n    kutu.innerHTML = sayilar.map((n) => '<div class=\"zar\">' + (yuz === 6\n      ? '<svg viewBox=\"0 0 100 100\">' + NOKTA[n].map((i) => '<circle cx=\"' + (25 + (i % 3) * 25) + '\" cy=\"' + (25 + Math.floor(i / 3) * 25) + '\" r=\"9\" fill=\"' + (n === 1 ? '#d33' : '#15181f') + '\"/>').join('') + '</svg>'\n      : n) + '</div>').join('');\n    document.getElementById('toplam').textContent = adet > 1 ? 'Toplam ' + sayilar.reduce((a, b) => a + b, 0) : '';\n    if (don) { void kutu.offsetWidth; kutu.className = 'don'; }\n  }\n  const uygun = (s) => Array.isArray(s) && s.length === adet && s.every((n) => Number.isInteger(n) && n >= 1 && n <= yuz);\n\n  document.addEventListener('click', () => {\n    const s = [];\n    for (let i = 0; i < adet; i++) s.push(1 + Math.floor(Math.random() * yuz));\n    yaz(s, true);\n    deck.save(s);\n  });\n  deck.on('saved', (s) => { if (uygun(s)) yaz(s, true); });\n  yaz(uygun(deck.saved) ? deck.saved : Array(adet).fill(1));\n</script>\n"
+}
