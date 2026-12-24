@@ -100,7 +100,7 @@
       render(false);
       fullscreenHint();
       if (hasWidgets(r)) loadStats();
-      if (hasWidgets(r, true) || (r.panel && r.panel.dcbar)) loadLive();
+      if (hasWidgets(r, true) || (r.panel && r.panel.dcbar) || (r.style && r.style.tint)) loadLive();
       drawStrip();
       followRule(r.rule || '');
       if (r.error) toast(r.error, true);
@@ -170,6 +170,20 @@
     es.addEventListener('media', function (ev) {
       try { DeckWidgets.setLive('media', JSON.parse(ev.data)); } catch (e) { return; }
       DeckWidgets.refreshKind(grid, 'media');
+      tint();
+    });
+    // a timer is up, or a script sent a notification
+    es.addEventListener('alert', function (ev) {
+      try { showAlert(JSON.parse(ev.data)); } catch (e) { /* ignore */ }
+    });
+    // a script asked for a page
+    es.addEventListener('show', function (ev) {
+      var name = '';
+      try { name = JSON.parse(ev.data).page; } catch (e) { return; }
+      var i = state.config ? indexOfPage(name) : -1;
+      if (i < 0 || state.press || state.ctl || state.ptt) return;
+      state.lastActivity = Date.now(); // stays a while before the panel rests or goes home
+      showPage(i);
     });
     es.addEventListener('voice', function (ev) {
       try { DeckWidgets.setLive('voice', JSON.parse(ev.data)); } catch (e) { return; }
@@ -236,7 +250,15 @@
       radius: typeof st.radius === 'number' ? st.radius : 18,
       gap: typeof st.gap === 'number' ? st.gap : 12,
       bar: st.bar !== false,
-      tabs: st.tabs !== false
+      tabs: st.tabs !== false,
+      wallpaper: st.wallpaper || '',
+      wallDim: st.wallDim,
+      wallBlur: st.wallBlur || 0,
+      glass: typeof st.glass === 'number' ? st.glass : 100,
+      font: st.font || '',
+      anim: st.anim || 'zoom',
+      tint: !!st.tint,
+      iconBox: !!st.iconBox
     };
   }
 
@@ -248,6 +270,10 @@
     var st = styleOf(cfg);
     $('title').textContent = page.name;
     document.body.style.backgroundColor = st.background;
+    document.body.style.fontFamily = DeckWidgets.look.font(st);
+    document.body.className = !st.wallpaper && isLight(st.background) ? 'lightbg' : ''; // dark writing on a light background
+    DeckWidgets.look.wall($('wall'), st);
+    tint();
     $('bar').style.display = st.bar || page.hidden ? '' : 'none'; // a folder keeps its bar for ‹ Geri
     $('back').hidden = !page.hidden;
     // a phone gets narrower gaps than the tablet the look was made for
@@ -286,11 +312,14 @@
 
     renderTabs(st);
     sizeKeys();
-    if (animate) {
-      grid.className = '';
-      void grid.offsetWidth;
-      grid.className = 'swap';
+    var base = st.iconBox ? 'ibox' : '';
+    grid.className = base;
+    if (animate && st.anim !== 'none') {
+      void grid.offsetWidth; // starts the animation again
+      grid.className = base + ' swap an-' + st.anim + (state.dir < 0 ? ' left' : '');
     }
+    state.dir = 1;
+    state.turned = Date.now();
   }
 
   // the look of a button; a two-state button in its second state uses its "alt" look (empty fields fall back)
@@ -315,7 +344,7 @@
     var isImage = IMAGE.test(L.icon);
     var bg = L.color || st.keyColor;
     var cls = ['key'];
-    if (bg) el.style.backgroundColor = bg;
+    if (bg || st.glass < 100) el.style.backgroundColor = DeckWidgets.look.glass(bg, st);
     if (L.textColor) el.style.color = L.textColor;
     else if (bg && isLight(bg)) cls.push('light');
     if (!L.label) cls.push('nolabel');
@@ -375,7 +404,7 @@
   function makeTile(el, b, st) {
     var bg = b.color || st.keyColor;
     var cls = ['key', 'widget'];
-    if (bg) el.style.backgroundColor = bg;
+    if (bg || st.glass < 100) el.style.backgroundColor = DeckWidgets.look.glass(bg, st);
     if (b.textColor) el.style.color = b.textColor;
     else if (bg && isLight(bg)) cls.push('light');
     if (b.idle) cls.push('idle');
@@ -431,6 +460,7 @@
       state.dcset = r.dcset;
       DeckWidgets.refresh(grid);
       drawStrip();
+      tint();
     }, function () { /* news comes with the next change anyway */ });
   }
 
@@ -509,6 +539,7 @@
       var pos = list.indexOf(from);
       if (pos < 0) pos = 0;
       next = list[(pos + (target === 'next' ? 1 : list.length - 1)) % list.length];
+      if (target === 'prev') state.dir = -1;
     } else if (typeof target === 'number') {
       next = target >= 1 && target <= pages.length ? target - 1 : -1;
     } else {
@@ -553,6 +584,7 @@
     var i = indexOfPage(name);
     if (i < 0) { var list = visiblePages(); i = list.length ? list[0] : 0; state.trail = []; }
     state.page = i;
+    state.dir = -1;
     render(true);
   }
 
@@ -684,6 +716,8 @@
   function trigger(el, b, index, long) {
     var target = long ? b.longPage : b.page;
     if (target !== undefined) { tick(); goToPage(target); return; }
+    var does = long ? b.longDoes : b.does;
+    if (does) { tick(); panelDo(does); return; }
     if (b.error) { flash(el, false); toast(b.error, true); return; }
     tick();
     el.classList.add('busy');
@@ -870,18 +904,247 @@
   }
 
   function sendCtl(c, op, value) {
-    var cfg = state.config;
-    if (!cfg) return;
-    var body = { v: cfg.v, page: state.page, index: Number(c.tile.getAttribute('data-i')), op: op, key: c.k, value: value };
-    api('POST', '/api/control', body, 10000).then(function (r) {
-      if (r.status === 401) { showLogin(); return; }
-      if (r.status === 409) { loadConfig(); return; }
+    var w = c.tile.querySelector('.wdg');
+    if (op === 'local') { // something the panel does itself: a text box, another month
+      var def = w && DeckWidgets.EXT[w.deckButton.widget];
+      var to = whereIs(w);
+      if (def && def.local) def.local(w, c.k, { ask: ask, send: function (o, k, v) { return sendTo(to, o, k, v); } });
+      return;
+    }
+    sendTo(whereIs(w), op, c.k, value);
+  }
+
+  /** Which tile this is, so a message to it still finds it after the buttons were edited or the page was left. */
+  function whereIs(w) {
+    return { v: state.config.v, page: state.page, index: Number(keyFrom(w).getAttribute('data-i')), tk: w.tk };
+  }
+
+  function sendTo(to, op, key, value, again) {
+    return api('POST', '/api/control', { v: to.v, page: to.page, index: to.index, op: op, key: key, value: value }, 12000).then(function (r) {
+      if (r.status === 401) { showLogin(); return r; }
+      if (r.status === 409) { // the buttons changed meanwhile: get them, then once more if the tile is still there
+        return loadConfig().then(function () {
+          var page = state.config.pages[to.page];
+          var b = page && page.buttons[to.index];
+          if (again || !to.tk || !b || b.tk !== to.tk) return r;
+          to.v = state.config.v;
+          return sendTo(to, op, key, value, true);
+        });
+      }
       if (!r.ok) toast(r.error || 'Bir hata oluştu', true);
       else if (r.note) toast(r.note);
+      return r;
     }, function () {
       toast('Bilgisayara ulaşılamadı', true);
       setConnected(false);
+      return { ok: false };
     });
+  }
+
+  // for tiles that follow the finger themselves (the trackpad in pc.js)
+  window.DeckPanel = {
+    send: function (w, op, key, value) {
+      if (!state.config || !keyFrom(w)) return Promise.resolve({ ok: false });
+      return sendTo(whereIs(w), op, key, value);
+    },
+    tick: function () { state.lastTouch = Date.now(); unlockAudio(); tick(); },
+    buzz: function () { if (navigator.vibrate) navigator.vibrate(20); }
+  };
+
+  // ---------- typing: a box at the top of the screen, above the on-screen keyboard ----------
+
+  var asking = null;
+
+  /** o: { title, value, placeholder, ok, alt: text of a second button, stay: keep open after sending }; done(text, second). */
+  function ask(o, done) {
+    asking = { o: o, done: done, busy: false };
+    setText($('ask-title'), o.title || '');
+    var t = $('ask-text');
+    t.value = o.value || '';
+    t.placeholder = o.placeholder || '';
+    setText($('ask-ok'), o.ok || 'Tamam');
+    setText($('ask-no'), o.stay ? 'Kapat' : 'Vazgeç');
+    $('ask-alt').hidden = !o.alt;
+    setText($('ask-alt'), o.alt || '');
+    $('ask').hidden = false;
+    t.focus(); // right away: iOS opens its keyboard only while the tap is being handled
+  }
+
+  function askClose() {
+    asking = null;
+    $('ask').hidden = true;
+    $('ask-text').blur();
+    window.scrollTo(0, 0); // iOS may leave the page pushed up by its keyboard
+  }
+
+  $('ask').addEventListener('click', function (e) {
+    var id = e.target.id;
+    var a = asking;
+    if (!a) return;
+    if (id === 'ask' || id === 'ask-no') { if (id === 'ask-no' || !$('ask-text').value) askClose(); return; } // a tap beside the box never throws text away
+    if ((id !== 'ask-ok' && id !== 'ask-alt') || a.busy) return;
+    var t = $('ask-text');
+    a.busy = true;
+    if (a.o.stay) t.focus();
+    Promise.resolve(a.done(t.value, id === 'ask-alt')).then(function (r) {
+      a.busy = false;
+      if (asking !== a || (r && !r.ok)) return; // not sent: the text stays
+      if (a.o.stay) t.value = '';
+      else askClose();
+    });
+  });
+  $('ask-text').addEventListener('input', activity);
+
+  // ---------- things the panel does itself: light, all pages at once, dark ----------
+
+  var lightTimer = null;
+  function panelDo(what) {
+    if (what.do === 'light') {
+      $('light').hidden = false;
+      clearTimeout(lightTimer);
+      lightTimer = setTimeout(function () { $('light').hidden = true; }, (what.min || 5) * 60000);
+    } else if (what.do === 'dark') {
+      state.dark = true;
+      restTick();
+    } else overview();
+  }
+  $('light').addEventListener('click', function () { $('light').hidden = true; });
+
+  /** Every page as a small picture; a tap opens it. */
+  function overview() {
+    var cfg = state.config;
+    var box = $('over-list');
+    var list = visiblePages();
+    var st = styleOf(cfg);
+    box.innerHTML = '';
+    for (var i = 0; i < list.length; i++) {
+      var page = cfg.pages[list[i]];
+      var card = document.createElement('div');
+      card.className = 'ov' + (list[i] === state.page ? ' on' : '');
+      card.setAttribute('data-p', String(list[i]));
+      var mini = document.createElement('div');
+      mini.className = 'ov-grid';
+      var L = DeckWidgets.layout(page.buttons, cfg.grid.columns, cfg.grid.rows);
+      mini.style.gridTemplateColumns = 'repeat(' + L.cols + ', minmax(0, 1fr))';
+      mini.style.gridTemplateRows = 'repeat(' + L.rows + ', minmax(0, 1fr))';
+      for (var k = 0; k < L.items.length; k++) {
+        var b = L.items[k].b;
+        if (!b) continue;
+        var c = document.createElement('i');
+        var look = lookOf(b);
+        var icon = look.icon || (b.widget && (DeckWidgets.TYPES[b.widget] || {}).icon) || '';
+        c.style.backgroundColor = look.color || st.keyColor || '#2b3040';
+        if (IMAGE.test(icon)) c.style.backgroundImage = 'url("/icons/' + icon.split('/').map(encodeURIComponent).join('/') + '")';
+        else c.textContent = icon;
+        DeckWidgets.place(c, L.items[k]);
+        mini.appendChild(c);
+      }
+      card.appendChild(mini);
+      var name = document.createElement('b');
+      name.textContent = page.name;
+      card.appendChild(name);
+      box.appendChild(card);
+    }
+    $('over').hidden = false;
+  }
+  $('over').addEventListener('click', function (e) {
+    var n = e.target;
+    while (n && n !== this && !n.getAttribute('data-p')) n = n.parentNode;
+    $('over').hidden = true;
+    if (n && n !== this) goToPage(Number(n.getAttribute('data-p')) + 1);
+  });
+  $('title').addEventListener('click', function () { if (state.config && visiblePages().length > 1) overview(); });
+
+  // ---------- the colour of the song's cover behind the buttons ----------
+
+  function tint() {
+    var el = $('tint');
+    var m = DeckWidgets.ui.live.media;
+    var id = state.config && styleOf(state.config).tint && m && !m.none ? m.cover || 0 : 0;
+    if (id === (state.tintId || 0)) return;
+    state.tintId = id;
+    if (!id) { el.style.opacity = '0'; return; }
+    var img = new Image();
+    img.onload = function () {
+      if (state.tintId !== id) return;
+      try {
+        var c = document.createElement('canvas');
+        c.width = c.height = 24;
+        var x = c.getContext('2d');
+        x.drawImage(img, 0, 0, 24, 24);
+        var p = x.getImageData(0, 0, 24, 24).data;
+        var r = 0, g = 0, b = 0, all = 0;
+        for (var i = 0; i < p.length; i += 4) {
+          // lively colours count more than grey, black and white
+          var k = Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]) + 8;
+          r += p[i] * k; g += p[i + 1] * k; b += p[i + 2] * k; all += k;
+        }
+        var rgb = Math.round(r / all) + ',' + Math.round(g / all) + ',' + Math.round(b / all);
+        el.style.background = 'linear-gradient(160deg, rgba(' + rgb + ',.75), rgba(' + rgb + ',.18))';
+        el.style.opacity = '1';
+      } catch (e) { el.style.opacity = '0'; }
+    };
+    img.src = DeckWidgets.ui.coverUrl(id);
+  }
+
+  // ---------- alerts: a timer is up, a script sent something ----------
+
+  var ringing = null;
+
+  function showAlert(a) {
+    var box = $('alerts');
+    while (box.childNodes.length > 2) closeAlert(box.firstChild);
+    var c = document.createElement('div');
+    c.className = 'al' + (a.sound === 'alarm' ? ' ring' : '');
+    if (a.color) c.style.borderLeftColor = a.color;
+    var i = document.createElement('i');
+    i.textContent = a.icon || '🔔';
+    c.appendChild(i);
+    var t = document.createElement('div');
+    if (a.title) { var h = document.createElement('b'); h.textContent = a.title; t.appendChild(h); }
+    if (a.text) { var s = document.createElement('span'); s.textContent = a.text; t.appendChild(s); }
+    c.appendChild(t);
+    box.appendChild(c);
+    // an alarm rings until it is tapped away, at most a minute
+    setTimeout(function () { closeAlert(c); }, a.sound === 'alarm' ? 60000 : 9000);
+    if (a.sound === 'alarm') {
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      beeps(true);
+      if (!ringing) ringing = setInterval(function () { beeps(true); }, 1600);
+    } else if (a.sound) beeps(false);
+  }
+
+  function closeAlert(c) {
+    if (c.parentNode) c.parentNode.removeChild(c);
+    if (ringing && !$('alerts').querySelector('.ring')) { clearInterval(ringing); ringing = null; }
+  }
+  $('alerts').addEventListener('click', function (e) {
+    var n = e.target;
+    while (n && n.parentNode !== this) n = n.parentNode;
+    if (n) closeAlert(n);
+  });
+
+  function beeps(alarm) {
+    var ac = state.audio;
+    if (!ac) return; // the panel was not touched yet: the browser allows no sound
+    try {
+      if (ac.state === 'suspended' && ac.resume) ac.resume();
+      var notes = alarm ? [[880, 0], [880, 0.2], [1175, 0.4], [1175, 0.6]] : [[880, 0], [1320, 0.14]];
+      for (var i = 0; i < notes.length; i++) {
+        var t = ac.currentTime + 0.02 + notes[i][1];
+        var o = ac.createOscillator();
+        var g = ac.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(notes[i][0], t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(alarm ? 0.5 : 0.3, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + (alarm ? 0.16 : 0.4));
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start(t);
+        o.stop(t + 0.45);
+      }
+    } catch (e) { /* no sound then */ }
   }
 
   // ---------- the Discord strip: who is in my voice channel, mute, deafen, leave ----------
@@ -1034,14 +1297,22 @@
   }
 
   // no page scrolling, rubber-banding or pinch zoom
-  document.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  // (except inside the text box and the list of pages, which scroll by themselves)
+  document.addEventListener('touchmove', function (e) {
+    var n = e.target;
+    while (n && n !== document) {
+      if (n.getAttribute && n.getAttribute('data-free') && n.scrollHeight > n.clientHeight) return;
+      n = n.parentNode;
+    }
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   // ---------- sound ----------
 
   // iOS lets a page play sound only after a touch ends; the first touch unlocks it
   function unlockAudio() {
-    if (state.audio || !state.config || !state.config.sound) return;
+    if (state.audio) return;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
@@ -1219,9 +1490,24 @@
       if (away && o.offlineClock !== false && $('login').hidden && now > state.wakeUntil) mode = 'offline';
       else if (state.config && inNight(o.night, d) && idle > NIGHT_AFTER) mode = 'night';
       else if (state.config && o.idleDim > 0 && idle > o.idleDim * 60) mode = 'dim';
-      if (state.config && o.idleHome > 0 && idle > o.idleHome) goHome();
+      if (state.config && !asking && $('over').hidden && !(!mode && takeTurns(o, idle, now)) && o.idleHome > 0 && idle > o.idleHome) goHome();
     }
+    if (state.dark && !mode) mode = 'dim';
     showRest(mode, o || {}, d);
+  }
+
+  /** Pages marked "takes turns" follow each other while nobody touches the panel; true when that is going on. */
+  function takeTurns(o, idle, now) {
+    if (!(o.rotate > 0) || state.rule || idle < Math.max(10, o.rotate)) return false;
+    var pages = state.config.pages;
+    var list = [];
+    for (var i = 0; i < pages.length; i++) if (pages[i].rotate) list.push(i);
+    if (list.length < 2) return false;
+    if (now - state.turned < o.rotate * 1000 || state.press || state.ctl || state.ptt) return true;
+    state.trail = [];
+    state.page = list[(list.indexOf(state.page) + 1) % list.length];
+    render(true);
+    return true;
   }
 
   /** Nobody touched the panel for a while: back to the first page (unless this page should stay). */
@@ -1265,6 +1551,7 @@
   var restEl = $('rest');
   function wake(e) {
     state.lastActivity = Date.now();
+    state.dark = false;
     if (state.rest === 'offline') { state.wakeUntil = Date.now() + 15000; loadConfig(); }
     showRest('', {}, new Date());
     if (e && e.cancelable) e.preventDefault();

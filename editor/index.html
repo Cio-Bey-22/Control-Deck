@@ -44,6 +44,10 @@
 
     <h3>Görünüm</h3>
     <div class="field">
+      <label class="flabel">Hazır temalar</label>
+      <div id="themes" class="themes"></div>
+    </div>
+    <div class="field">
       <label class="flabel">Arka plan</label>
       <div id="bg-colors" class="swatches"></div>
     </div>
@@ -59,6 +63,7 @@
       <label class="flabel">Butonlar arası boşluk <span id="gap-val" class="val"></span></label>
       <input id="gap" type="range" min="0" max="40" class="range">
     </div>
+    <div id="look-opts" class="panel-opts"></div>
     <label class="check"><input id="show-bar" type="checkbox"><span>Üstte sayfa adı ve saat</span></label>
     <label class="check"><input id="show-tabs" type="checkbox"><span>Altta sayfa sekmeleri</span></label>
     <label class="check"><input id="sound" type="checkbox"><span>Basınca tık sesi</span></label>
@@ -71,10 +76,12 @@
     <div class="page-head">
       <input id="page-name" class="page-name" maxlength="40" title="Sayfa adı">
       <label class="check folder-check" title="Sekmelerde görünmez; bir butonla açılır, panelde ‹ Geri çıkar"><input id="page-hidden" type="checkbox"><span>📂 Klasör</span></label>
+      <label id="page-rotate-wrap" class="check folder-check" title="Kimse dokunmazken işaretli sayfalar sırayla gösterilir" hidden><input id="page-rotate" type="checkbox"><span>🔄 Sırayla gösterilsin</span></label>
       <label id="page-stay-wrap" class="check folder-check" title="Dokunulmasa da panel bu sayfada kalır, ilk sayfaya dönmez" hidden><input id="page-stay" type="checkbox"><span>📌 Bu sayfada kal</span></label>
     </div>
     <div class="ipad">
       <div id="screen" class="screen">
+        <div id="pv-wall" class="pv-wall" style="display: none"></div>
         <div id="pv-bar" class="pv-bar"><span id="pv-back" class="pv-back">‹ Geri</span><span class="pv-dot"></span><span id="pv-title"></span><span id="pv-clock"></span></div>
         <div id="grid" class="grid"></div>
         <div id="pv-tabs" class="pv-tabs"></div>
@@ -95,6 +102,8 @@
 <div id="toast" class="toast"></div>
 <script src="/widgets.js"></script>
 <script src="/tiles.js"></script>
+<script src="/daily.js"></script>
+<script src="/pc.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

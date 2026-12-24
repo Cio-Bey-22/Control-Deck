@@ -17,6 +17,9 @@
 <title>Control Deck</title>
 </head>
 <body>
+<!-- behind the buttons: the wallpaper and the colour of the song's cover -->
+<div id="wall" style="display: none"></div>
+<div id="tint"></div>
 <div id="app">
   <header id="bar">
     <span id="back" class="back" hidden>‹ Geri</span>
@@ -49,10 +52,22 @@
 
 <div id="notice" hidden><div id="notice-text"></div></div>
 <div id="toast"></div>
+<div id="over" hidden><div id="over-list" data-free="1"></div></div>
+<div id="ask" hidden>
+  <div class="ask-card">
+    <div id="ask-title"></div>
+    <textarea id="ask-text" data-free="1" autocapitalize="sentences"></textarea>
+    <div class="ask-row"><span id="ask-no">Vazgeç</span><span id="ask-alt" hidden></span><span id="ask-ok">Tamam</span></div>
+  </div>
+</div>
+<div id="light" hidden></div>
+<div id="alerts"></div>
 <!-- night screen, dimming, and the clock while the PC is away: a tap wakes the panel -->
 <div id="rest" hidden><div id="rest-face"><div id="rest-clock"></div><div id="rest-date"></div></div><div id="rest-note"></div></div>
 <script src="widgets.js"></script>
 <script src="tiles.js"></script>
+<script src="daily.js"></script>
+<script src="pc.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

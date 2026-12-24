@@ -19,11 +19,13 @@ const ACTION_TYPES = [
   ['discord', '💬 Discord'],
   ['audio', '🎚️ Ses aygıtı, mikrofon, program sesi'],
   ['system', '⏻ Güç, kilit, ekran, güç planı'],
+  ['wol', '⏰ Ağdaki başka bir bilgisayarı uyandır'],
+  ['panel', '✨ Panelin kendisi (ışık, genel bakış, karart)'],
   ['cycle', '🔂 Sırayla (her basışta sıradaki eylem)'],
 ];
-const STEP_TYPES = ACTION_TYPES.filter(([t]) => t !== 'macro' && t !== 'page' && t !== 'cycle').concat([['wait', '⏱️ Bekle']]);
-const TOGGLE_TYPES = ACTION_TYPES.filter(([t]) => t !== 'page');
-const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️', system: '⏻', cycle: '🔂' };
+const STEP_TYPES = ACTION_TYPES.filter(([t]) => !['macro', 'page', 'panel', 'cycle'].includes(t)).concat([['wait', '⏱️ Bekle']]);
+const TOGGLE_TYPES = ACTION_TYPES.filter(([t]) => t !== 'page' && t !== 'panel');
+const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️', system: '⏻', cycle: '🔂', wol: '⏰', panel: '✨' };
 const DEFAULT_ACTION = {
   open: () => ({ type: 'open', target: '' }),
   keys: () => ({ type: 'keys', keys: '' }),
@@ -39,6 +41,8 @@ const DEFAULT_ACTION = {
   discord: () => ({ type: 'discord', do: 'join', channel: '' }),
   audio: () => ({ type: 'audio', do: 'mic', state: 'toggle' }),
   system: () => ({ type: 'system', do: 'lock' }),
+  wol: () => ({ type: 'wol', mac: '' }),
+  panel: () => ({ type: 'panel', do: 'light' }),
   cycle: () => ({ type: 'cycle', steps: [{ type: 'keys', keys: '' }, { type: 'keys', keys: '' }] }),
 };
 const AUDIO_DO = [
@@ -121,6 +125,25 @@ const TEXT_COLORS = ['', '#ffffff', '#15171c', '#f5d90a', '#3dd68c', '#7cc4ff', 
 const BG_COLORS = ['', '#000000', '#0b1220', '#1a1033', '#0f1f17', '#2a1215', '#1f2937', '#e5e7eb'];
 const KEY_COLORS = ['', '#111318', '#1e2533', '#2d3748', '#312e81', '#14532d', '#7c2d12', '#f1f5f9'];
 const PRESETS = [['Mini', 3, 2], ['Standart', 5, 3], ['Geniş', 4, 3], ['Kare', 4, 4], ['XL', 8, 4]];
+// whole looks at once: background, button colour and what goes with them (a button's own colour stays)
+const THEMES = [
+  ['Varsayılan', {}],
+  ['AMOLED', { background: '#000000', keyColor: '#141414' }],
+  ['Grafit', { background: '#1c1c1e', keyColor: '#3a3a3c' }],
+  ['Gece mavisi', { background: '#0b1220', keyColor: '#1a2b47' }],
+  ['Neon mor', { background: '#120824', keyColor: '#3d1478', radius: 26 }],
+  ['Orman', { background: '#0d1a12', keyColor: '#1f4d33' }],
+  ['Gün batımı', { background: '#1f0f14', keyColor: '#8a3342', radius: 24 }],
+  ['Okyanus', { background: '#04202b', keyColor: '#0e5a70' }],
+  ['Kahve', { background: '#1d1511', keyColor: '#5a3f2e', font: 'serif' }],
+  ['Kâğıt', { background: '#e9e2d3', keyColor: '#fffaf0', font: 'serif', radius: 12 }],
+  ['Buz', { background: '#dbe7f3', keyColor: '#ffffff', radius: 22 }],
+  ['Terminal', { background: '#050805', keyColor: '#0f2413', font: 'mono', radius: 4 }],
+];
+const THEME_KEYS = ['background', 'keyColor', 'font', 'radius', 'glass'];
+const FONTS = [['', 'Normal'], ['round', 'Yuvarlak'], ['serif', 'Tırnaklı'], ['mono', 'Daktilo'], ['narrow', 'Dar']];
+const ANIMS = [['zoom', 'Yakınlaş'], ['slide', 'Kay'], ['fade', 'Belir'], ['none', 'Yok']];
+const ROTATE = [[0, 'Kapalı'], [15, '15 saniyede bir'], [30, '30 saniyede bir'], [60, '1 dakikada bir'], [300, '5 dakikada bir']];
 const DEFAULT_STYLE = { radius: 18, gap: 12, bar: true, tabs: true };
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 const PLACEHOLDER_ICONS = ['', '📦', '⭐', '🚀'];
@@ -141,9 +164,22 @@ const btn = (label, icon, action, extra) => Object.assign({ label, icon, action 
 const keysBtn = (label, icon, keys, extra) => () => btn(label, icon, { type: 'keys', keys }, extra);
 const mediaBtn = (label, icon, key, repeat) => () => btn(label, icon, Object.assign({ type: 'media', key }, repeat ? { repeat } : {}), { color: '#1e7a4c' });
 
+// tiles with something of their own to remember (a running timer, a note): each gets an id
+const OWN_TILES = ['timer', 'note', 'todo', 'counter'];
+const newId = () => Math.random().toString(36).slice(2, 10);
+const ownOpt = (type, opt) => {
+  const o = Object.assign({}, opt, OWN_TILES.includes(type) ? { id: newId() } : {});
+  return Object.keys(o).length ? { opt: o } : {};
+};
+/** A copied tile starts empty instead of sharing the note or the timer of the first one. */
+function freshId(b) {
+  if (b && OWN_TILES.includes(b.widget)) b.opt = Object.assign({}, b.opt, { id: newId() });
+  return b;
+}
+
 /** A tile of tiles.js for the library: its usual size and settings. */
 function tile(type, icon, name, desc, w, h, opt, then) {
-  return { icon, name, desc, widget: type, then, make: () => Object.assign({ widget: type, span: { w, h } }, opt ? { opt: Object.assign({}, opt) } : {}) };
+  return { icon, name, desc, widget: type, then, make: () => Object.assign({ widget: type, span: { w, h } }, ownOpt(type, opt)) };
 }
 
 const LIBRARY = [
@@ -170,6 +206,32 @@ const LIBRARY = [
     { icon: '🎵', name: 'Şu an çalan', desc: 'Şarkı, kapak; basınca oynat / duraklat', widget: 'media', make: () => ({ widget: 'media', action: { type: 'media', key: 'playpause' } }) },
     tile('player', '🎛️', 'Medya kumandası', 'Önceki, oynat, sonraki; çubuktan sarma, oynatıcı seçme', 2, 2),
     tile('lyrics', '🎤', 'Şarkı sözleri', 'Çalan şarkının sözleri, söylenen satır parlak', 2, 2),
+    tile('msleep', '🌙', 'Müzik uyku zamanlayıcısı', 'Süre bitince müzik yavaşça susar', 1, 1),
+  ]],
+  ['Günlük', [
+    tile('weather', '⛅', 'Hava durumu', 'Şu an, saat saat ve 5 gün', 2, 2, null, 'pickPlace'),
+    tile('timer', '⏱️', 'Zamanlayıcı', 'Süre dolunca panelde alarm çalar', 1, 1),
+    tile('timer', '⏲️', 'Kronometre', 'Turlarıyla', 1, 1, { mode: 'watch' }),
+    tile('timer', '🍅', 'Pomodoro', '25 dakika çalış, 5 dakika mola', 1, 1, { mode: 'pomodoro' }),
+    tile('timer', '🎉', 'Geri sayım', 'Bir tarihe kaç gün kaldı', 2, 1, { mode: 'until' }, 'date'),
+    tile('note', '📝', 'Not', 'Panelden de yazılır', 2, 1),
+    tile('todo', '✅', 'Yapılacaklar', 'Dokununca işaretlenir; istersen her gün sıfırlanır', 2, 2),
+    tile('counter', '🔢', 'Sayaç', 'Su bardağı, skor, tekrar…', 1, 1),
+    tile('calendar', '📅', 'Takvim', 'Ay görünümü', 2, 2),
+    tile('analog', '🕰️', 'Analog saat', null, 1, 1),
+    tile('world', '🌍', 'Dünya saatleri', 'Seçtiğin şehirler', 2, 1, null, 'pickCity'),
+    tile('prayer', '🕌', 'Namaz vakitleri', 'Sıradaki vakte geri sayım', 2, 2, null, 'pickPlace'),
+    tile('rates', '💱', 'Döviz, altın, kripto', 'Türk lirası karşılığı', 2, 1),
+    tile('news', '📰', 'Haberler', 'Bir haber sitesinin akışı (RSS); dokununca bilgisayarda açılır', 2, 2, { url: 'https://www.trthaber.com/sondakika.rss' }),
+    tile('photos', '🖼️', 'Fotoğraf çerçevesi', 'Bir klasördeki resimler sırayla', 2, 2, null, 'f-dir'),
+  ]],
+  ['Bilgisayarı kullan', [
+    tile('trackpad', '🖱️', 'Dokunmatik fare', 'İmleç, tıklama, iki parmakla kaydırma', 2, 2),
+    tile('keyboard', '⌨️', 'Klavye', 'Tabletten yaz, bilgisayara gitsin', 2, 2),
+    tile('clips', '📋', 'Pano geçmişi', 'Son kopyaladığın 10 metin', 2, 2),
+    tile('procs', '📊', 'Çalışan programlar', 'İşlemci ve bellek kullanımı; iki dokunuşla kapat', 2, 2),
+    tile('bright', '🔆', 'Ekran parlaklığı', 'Monitörün kendi parlaklığı', 2, 1),
+    tile('cmd', '📟', 'Komut çıktısı', 'Bir komutu düzenli çalıştırıp sonucunu gösterir', 2, 1, null, 'f-command'),
   ]],
   ['Oyunlar', [
     tile('games', '🎮', 'Oyun kitaplığı', 'Yüklü oyunlar kapaklarıyla; dokununca açılır', 3, 2),
@@ -221,6 +283,7 @@ const LIBRARY = [
     { icon: '⏲️', name: '1 dakika sonra kapat', desc: 'Basılı tutarak; iptal edilebilir', make: () => btn('1 dk sonra kapat', '⏻', { type: 'cmd', command: 'shutdown /s /t 60' }, { color: '#9b2c2c', confirm: true }) },
     { icon: '✋', name: 'Kapatmayı iptal et', make: () => btn('Kapatmayı iptal et', '✋', { type: 'cmd', command: 'shutdown /a' }, { color: '#2f855a' }) },
     { icon: '🖥️', name: 'Komut çalıştır', desc: 'cmd komutu', make: () => btn('Komut', '🖥️', { type: 'cmd', command: '' }), then: 'cmd' },
+    { icon: '⏰', name: 'Başka bilgisayarı uyandır', desc: 'Ağdan açar (Wake-on-LAN)', make: () => btn('Uyandır', '⏰', { type: 'wol', mac: '' }, { color: '#b7791f' }), then: 'f-mac' },
   ]],
   ['Sistem bilgisi', [
     { icon: '💻', name: 'İşlemci (CPU)', desc: 'Kullanım yüzdesi ve grafik', widget: 'cpu' },
@@ -234,8 +297,15 @@ const LIBRARY = [
     { icon: '📂', name: 'Klasör', desc: 'İçine buton koyduğun alt sayfa', special: 'folder' },
     { icon: '⇄', name: 'Açık / kapalı butonu', desc: 'İki durumlu, ör. mikrofon', make: () => btn('Mikrofon açık', '🎙️', { type: 'keys', keys: '' }, { color: '#2f855a', toggle: { label: 'Mikrofon kapalı', icon: '🔇', color: '#9b2c2c' } }), then: 'record' },
     { icon: '➡️', name: 'Sayfa değiştir', make: () => btn('Sonraki sayfa', '➡️', { type: 'page', page: 'next' }) },
+    { icon: '🗂️', name: 'Bütün sayfalar', desc: 'Sayfaları küçük resim olarak gösterir', make: () => btn('Sayfalar', '🗂️', { type: 'panel', do: 'overview' }) },
+    { icon: '🔦', name: 'Beyaz ışık', desc: 'Ekran bembeyaz olur: el feneri, görüntülü görüşme ışığı', make: () => btn('Işık', '🔦', { type: 'panel', do: 'light' }) },
+    { icon: '🌑', name: 'Paneli karart', desc: 'Dokunana kadar siyah ekran', make: () => btn('Karart', '🌑', { type: 'panel', do: 'dark' }) },
     { icon: '🔁', name: 'Makro', desc: 'Birkaç eylem art arda, tek basışta', make: () => btn('Makro', '🔁', DEFAULT_ACTION.macro()) },
     { icon: '🔂', name: 'Sırayla geçen buton', desc: 'Her basışta listedeki sıradaki eylem', make: () => btn('Sırayla', '🔂', DEFAULT_ACTION.cycle()) },
+  ]],
+  ['Script ve otomasyon', [
+    tile('push', '📈', 'Dışarıdan gelen değer', 'Kendi scriptin bir sayı ya da yazı gönderir', 1, 1, null, 'f-key'),
+    tile('inbox', '🔔', 'Bildirimler', 'Scriptlerin gönderdiği bildirimler', 2, 2),
   ]],
   ['OBS Studio', [
     { icon: '🎬', name: 'Sahne değiştir', make: () => btn('Sahne', '🎬', { type: 'obs', scene: '' }, { color: '#3c3f8f' }), then: 'scene' },
@@ -485,6 +555,7 @@ function clean(data) {
     if (!panel.idleDim) delete panel.idleDim;
     if (panel.offlineClock !== false) delete panel.offlineClock;
     if (!panel.dcbar) delete panel.dcbar;
+    if (!panel.rotate) delete panel.rotate;
     if (panel.night && !panel.night.on && Object.keys(panel.night).length <= 1) delete panel.night;
     if (!Object.keys(panel).length) delete out.panel;
   }
@@ -492,6 +563,7 @@ function clean(data) {
   for (const p of out.pages) {
     if (!p.hidden) delete p.hidden;
     if (!p.stay) delete p.stay;
+    if (!p.rotate) delete p.rotate;
     p.buttons = p.buttons.map((b) => b || null);
     while (p.buttons.length && !p.buttons[p.buttons.length - 1]) p.buttons.pop();
     for (const b of p.buttons) {
@@ -781,10 +853,61 @@ function renderSide() {
   $('#radius-val').textContent = st.radius + ' px';
   $('#gap').value = st.gap;
   $('#gap-val').textContent = st.gap + ' px';
+  renderLookOpts();
   $('#show-bar').checked = st.bar !== false;
   $('#show-tabs').checked = st.tabs !== false;
   $('#sound').checked = S.data.sound !== false;
   renderPanelOpts();
+}
+
+/** Themes, wallpaper, font and the like (saved in butonlar.json under style). */
+function renderLookOpts() {
+  const st = S.data.style;
+  const same = (t) => THEME_KEYS.every((k) => (st[k] || '') === (t[k] || (k === 'radius' ? DEFAULT_STYLE.radius : '')));
+  $('#themes').replaceChildren(...THEMES.map(([name, t]) => h('button', {
+    class: 'theme' + (same(t) && !st.wallpaper ? ' on' : ''), title: name,
+    style: `background:${t.background || '#0f1115'};border-radius:${Math.min(12, (t.radius || 18) / 2)}px`,
+    onclick: () => edit(() => {
+      for (const k of THEME_KEYS) delete st[k];
+      Object.assign(st, { radius: DEFAULT_STYLE.radius }, t);
+    }, { after: () => { renderSide(); renderGrid(); } }),
+  }, h('i', { style: `background:${t.keyColor || '#232733'}` }), h('i', { style: `background:${t.keyColor || '#232733'}` }), h('span', { text: name, style: isLight(t.background || '#000000') ? 'color:#222' : null }))));
+
+  const redraw = () => { renderLookOpts(); renderGrid(); };
+  const set = (k, v, opts) => edit(() => { if (v === '' || v === undefined || v === false) delete st[k]; else st[k] = v; }, Object.assign({ after: redraw }, opts));
+  const slide = (label, key, min, max, fallback, unit) => {
+    const val = h('span', { class: 'val', text: (st[key] === undefined ? fallback : st[key]) + unit });
+    return h('div', { class: 'field' }, h('label', { class: 'flabel' }, label + ' ', val), h('input', {
+      type: 'range', class: 'range', min, max, value: st[key] === undefined ? fallback : st[key],
+      oninput: (e) => {
+        const v = Number(e.target.value);
+        set(key, v === fallback ? undefined : v, { coalesce: true, after: () => { val.textContent = v + unit; renderGrid(); } });
+      },
+    }));
+  };
+  const file = h('input', {
+    type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true,
+    onchange: async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      const name = await uploadImage(f, 2048);
+      // see-through buttons show the picture behind them
+      if (name) edit(() => { st.wallpaper = name; if (st.glass === undefined) st.glass = 70; }, { after: redraw });
+    },
+  });
+  $('#look-opts').replaceChildren(...[
+    field('Duvar kâğıdı', row(
+      st.wallpaper ? h('img', { class: 'wall-thumb', src: iconUrl(st.wallpaper), alt: '' }) : null,
+      h('label', { class: 'upload', title: 'png, jpg, webp ya da gif' }, st.wallpaper ? 'Değiştir' : '🖼️ Resim seç', file),
+      st.wallpaper ? h('button', { class: 'ghost', text: 'Kaldır', onclick: () => edit(() => { delete st.wallpaper; if (st.glass === 70) delete st.glass; }, { after: redraw }) }) : null)),
+    st.wallpaper ? slide('Duvar kâğıdını karart', 'wallDim', 0, 90, 45, '%') : null,
+    st.wallpaper ? slide('Bulanıklık', 'wallBlur', 0, 30, 0, ' px') : null,
+    slide('Butonların doluluğu', 'glass', 10, 100, 100, '%'),
+    field('Yazı tipi', select(FONTS, st.font || '', (v) => set('font', v))),
+    field('Sayfa geçişi', select(ANIMS, st.anim || 'zoom', (v) => set('anim', v === 'zoom' ? undefined : v))),
+    check('Simgeler yuvarlak kare üstünde dursun', !!st.iconBox, (v) => set('iconBox', v)),
+    check('🎨 Arka plan, çalan şarkının kapağının rengini alsın', !!st.tint, (v) => set('tint', v)),
+  ].filter(Boolean));
 }
 
 /** How the phones and tablets behave when nobody touches them (saved in butonlar.json, so every device follows). */
@@ -815,6 +938,8 @@ function renderPanelOpts() {
       hint('Bu saatlerde 15 saniye dokunulmazsa butonlar kaybolur, siyah ekranda saat kalır. Dokununca geri gelir.')) : null,
     field('Dokunulmazsa ilk sayfaya dön', select(IDLE_HOME.map(([v, t]) => [String(v), t]), String(p.idleHome || 0), (v) => set((q) => { q.idleHome = Number(v); }))),
     field('Dokunulmazsa ekranı karart', select(IDLE_DIM.map(([v, t]) => [String(v), t]), String(p.idleDim || 0), (v) => set((q) => { q.idleDim = Number(v); }))),
+    field('Sayfalar kendiliğinden sırayla dönsün', select(ROTATE.map(([v, t]) => [String(v), t]), String(p.rotate || 0), (v) => set((q) => { q.rotate = Number(v); }))),
+    p.rotate ? hint(`Kimse dokunmazken, sayfa adının yanındaki "🔄 Sırayla gösterilsin" işaretli sayfalar döner (en az 2 sayfa). Şu an işaretli: ${S.data.pages.filter((x) => x.rotate).length}.`) : null,
     check('💬 Discord\'da ses kanalındayken altta şerit göster', !!p.dcbar, (v) => set((q) => { q.dcbar = v; })),
     check('Bilgisayar kapalıyken saat göster', p.offlineClock !== false, (v) => set((q) => { q.offlineClock = v; })),
     hint('Bir web sayfası ekran parlaklığını değiştiremez: karartınca ekran siyaha döner. Tablet hiç kilitlenmesin istiyorsan cihazın kendi "Otomatik Kilit" ayarını kapat.'),
@@ -844,6 +969,8 @@ function renderPageHead() {
   $('#page-hidden').checked = !!curPage().hidden;
   $('#page-stay').checked = !!curPage().stay;
   $('#page-stay-wrap').hidden = !(S.data.panel && S.data.panel.idleHome > 0);
+  $('#page-rotate').checked = !!curPage().rotate;
+  $('#page-rotate-wrap').hidden = !(S.data.panel && S.data.panel.rotate > 0);
 }
 
 // ---------- squares: big buttons cover several (layout math shared with the iPad, in /widgets.js) ----------
@@ -909,7 +1036,11 @@ function renderGrid() {
   screen.style.setProperty('--k', String((screen.clientWidth || 700) / 1024));
   screen.style.setProperty('--radius', String(st.radius));
   screen.style.setProperty('--gap', String(st.gap));
-  screen.style.setProperty('--keycolor', st.keyColor || '#232733');
+  screen.style.setProperty('--keycolor', DeckWidgets.look.glass(st.keyColor || '#232733', st));
+  screen.style.fontFamily = DeckWidgets.look.font(st);
+  screen.classList.toggle('lightbg', !st.wallpaper && isLight(st.background));
+  $('#grid').classList.toggle('ibox', !!st.iconBox);
+  DeckWidgets.look.wall($('#pv-wall'), st);
   screen.classList.toggle('in-folder', !!page.hidden);
   $('#pv-bar').hidden = st.bar === false && !page.hidden; // a folder keeps its bar for the ‹ Geri button
   const grid = $('#grid');
@@ -948,7 +1079,7 @@ function lookOf(b, alt) {
 function tileNode(b, key = '') {
   const bg = b.color || (S.data && S.data.style.keyColor);
   const node = h('div', { class: 'key widget' + (!b.textColor && isLight(bg) ? ' light' : '') });
-  if (b.color) node.style.backgroundColor = b.color;
+  if (b.color) node.style.backgroundColor = DeckWidgets.look.glass(b.color, S.data.style);
   if (b.textColor) node.style.color = b.textColor;
   node.append(DeckWidgets.create(b, key));
   return node;
@@ -971,7 +1102,7 @@ function keyNode(b, { alt = false, tileKey = '' } = {}) {
   const key = h('div', { class: cls.join(' ') },
     L.icon ? h('div', { class: 'ico' }, iconNode(L.icon)) : null,
     L.label ? h('div', { class: 'lbl', text: L.label, style: L.textColor ? 'color:' + L.textColor : null }) : null);
-  if (L.color) key.style.backgroundColor = L.color;
+  if (L.color) key.style.backgroundColor = DeckWidgets.look.glass(L.color, S.data.style);
   if (L.textColor) key.style.color = L.textColor;
   return key;
 }
@@ -1261,12 +1392,12 @@ async function shrink(file, max) {
   canvas.width = w;
   canvas.height = ht;
   canvas.getContext('2d').drawImage(bmp, 0, 0, w, ht);
-  const jpeg = file.type === 'image/jpeg';
+  const jpeg = file.type === 'image/jpeg' || max > 1000; // a wallpaper as PNG would be many megabytes
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, jpeg ? 'image/jpeg' : 'image/png', 0.9));
   return { data: await toBase64(blob), ext: jpeg ? '.jpg' : '.png' };
 }
 
-async function uploadImage(file) {
+async function uploadImage(file, size = 384) {
   if (!file || !/^image\//.test(file.type)) { toast('Sadece resim dosyası olur (png, jpg, gif, webp, svg)', true); return null; }
   let name = file.name || 'resim.png';
   let data;
@@ -1275,7 +1406,7 @@ async function uploadImage(file) {
       if (file.size > 3 * 1024 * 1024) throw new Error('GIF ve SVG en fazla 3 MB olabilir');
       data = await toBase64(file);
     } else {
-      const r = await shrink(file, 384);
+      const r = await shrink(file, size);
       data = r.data;
       name = name.replace(/\.[^.]+$/, '') + r.ext;
     }
@@ -1293,7 +1424,7 @@ const imageFile = (dt) => [...((dt && dt.files) || [])].find((f) => /^image\//.t
 const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 
 function iconUses(file) {
-  let n = 0;
+  let n = S.data.style.wallpaper === file ? 1 : 0;
   for (const p of S.data.pages) for (const b of p.buttons) {
     if (!b) continue;
     if (b.icon === file) n++;
@@ -1304,12 +1435,13 @@ function iconUses(file) {
 
 async function deleteImage(file) {
   const n = iconUses(file);
-  if (n && !confirm(`Bu resim ${n} butonda kullanılıyor. Yine de silinsin mi? (O butonlar simgesiz kalır)`)) return false;
+  if (n && !confirm(`Bu resim ${n} yerde kullanılıyor. Yine de silinsin mi? (O butonlar simgesiz kalır)`)) return false;
   const r = await api('POST', '/api/editor/icon/delete', { name: file });
   if (!r.ok) { toast(r.error || 'Silinemedi', true); return false; }
   S.icons = null;
   if (n) {
     edit(() => {
+      if (S.data.style.wallpaper === file) delete S.data.style.wallpaper;
       for (const p of S.data.pages) for (const b of p.buttons) {
         if (!b) continue;
         if (b.icon === file) delete b.icon;
@@ -1418,6 +1550,7 @@ function duplicatePage(i) {
   edit(() => {
     const p = copy(S.data.pages[i]);
     p.name = uniquePageName(p.name + ' (kopya)');
+    p.buttons.forEach(freshId);
     S.data.pages.splice(i + 1, 0, p);
     S.page = i + 1;
     S.sel = null;
@@ -1539,6 +1672,9 @@ function runThen(then) {
     const b = selButton();
     pickGame((g) => edit(() => { b.action = g.action; b.label = g.name; if (g.icon) { b.icon = g.icon; b.fill = true; } }, { after: () => { renderGrid(); renderInspector(); } }));
   } else if (then === 'pickGuild') { const el = $('#pick-guild'); if (el) el.click(); }
+  else if (then === 'pickPlace' || then === 'pickCity') { const el = $('#pick-place'); if (el) el.click(); }
+  else if (/^f-/.test(then)) focus('#' + then);
+  else if (then === 'date') focus('#f-date');
   else if (['pickSound', 'pickSteam', 'pickChannel', 'pickOutput', 'pickAudioApp', 'pickProfile'].includes(then)) {
     const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel', pickOutput: 'pick-device', pickAudioApp: 'pick-audio-app', pickProfile: 'pick-profile' }[then]);
     if (b) b.click();
@@ -1587,14 +1723,14 @@ function duplicateSel() {
   if (!b) return;
   const s = spanOf(b);
   const slot = nextEmptyAfter(S.sel, s.w, s.h);
-  edit(() => { setAt(curPage().buttons, slot, copy(b)); S.sel = slot; });
+  edit(() => { setAt(curPage().buttons, slot, freshId(copy(b))); S.sel = slot; });
 }
 
 function pasteButton() {
   if (!S.clip) return;
   const s = spanOf(S.clip);
   const slot = S.sel === null ? findSpot(curPage(), s.w, s.h) : nextEmptyAfter(S.sel, s.w, s.h);
-  edit(() => { setAt(curPage().buttons, slot, copy(S.clip)); S.sel = slot; S.area = null; });
+  edit(() => { setAt(curPage().buttons, slot, freshId(copy(S.clip))); S.sel = slot; S.area = null; });
   toast('Buton yapıştırıldı');
 }
 
@@ -1723,6 +1859,27 @@ const WIDGET_HINT = {
   dclist: 'Seçtiğin sunucunun ses kanalları ve içindekiler. Dokununca o kanala girersin, "Çık" ile ayrılırsın. Discord bağlantısı gerekir (⚙️ Ayarlar → Discord).',
   onair: 'Kapıdaki "yayında" ışığı gibi: OBS yayın ya da kayıt yaparken, bir program kamerayı kullanırken kırmızı, sadece mikrofon kullanılıyorsa turuncu yanar ve hangi program olduğunu yazar.',
   obs: 'OBS açıkken çalışır (⚙️ Ayarlar → OBS Studio). Yayını başlatmak ve bitirmek, kaydı bitirmek iki dokunuş ister, yanlışlıkla olmasın.',
+  weather: 'Hava Open-Meteo\'dan gelir (ücretsiz, hesap gerekmez) ve 15 dakikada bir yenilenir. Tek karede şu an, genişte saat saat, uzunda günler, 2×2\'de hepsi görünür.',
+  timer: 'Süre dolunca hangi sayfa açık olursa olsun panelde uyarı çıkar ve çalar; kapatmak için dokun. Ses için panele en az bir kez dokunulmuş olmalı ve tablet sessizde olmamalı. Control Deck kapanıp açılsa da süre işlemeye devam eder.',
+  note: 'Panelde nota dokununca yazı kutusu açılır. Not bu bilgisayarda durur, bütün cihazlarda aynıdır.',
+  todo: 'Maddeye dokununca işaretlenir, × ile silinir, + ile eklenir (birden çok satır yapıştırabilirsin). Sığmayanlar parmakla kaydırılır.',
+  counter: 'Dokundukça artar ya da azalır. "Her gün sıfırlansın" ile günlük su, ilaç, tekrar saymak için kullanılabilir.',
+  calendar: 'Oklarla ay değişir, ay adına dokununca bugüne döner. En az 2×2 kare önerilir.',
+  analog: 'Bilgisayarın saatini gösterir.',
+  world: 'Seçtiğin şehirlerin saati; bizden farklı gündeyse "dün" ya da "yarın" yazar.',
+  prayer: 'Diyanet\'in kullandığı yöntemle bu bilgisayarda hesaplanır, internet gerekmez. Diyanet takviminden 1 dakika kadar farklı olabilir.',
+  rates: 'Döviz kurları Avrupa Merkez Bankası\'ndan (iş günlerinde bir kez), kripto CoinGecko\'dan gelir. Gram altın, dünya altın fiyatından hesaplanan yaklaşık değerdir; kuyumcu fiyatı değildir.',
+  news: 'Haber sitelerinin "RSS" adresini yaz. Bir habere dokununca bilgisayarda, varsayılan tarayıcıda açılır.',
+  photos: 'Klasördeki (ve içindeki klasörlerdeki) jpg ve png resimler sırayla gösterilir; dokununca sıradaki gelir. Resimler küçültülüp sadece senin ağında gönderilir.',
+  trackpad: 'Tek parmak imleci taşır, dokunmak tıklar. İki parmak: kaydırma, dokununca sağ tık. Üç parmakla dokunma orta tuştur. Basılı tutup sürüklersen sol tuş basılı kalır. En az 2×2 kare önerilir.',
+  keyboard: '"Yaz"a dokununca tabletin klavyesi açılır; yazdığın, bilgisayarda imlecin olduğu yere gider. Türkçe harfler ve emoji de olur.',
+  clips: 'Bilgisayarda kopyaladığın son 10 metin. Sadece panelde bu kutucuk varken ve Control Deck açıkken tutulur, dosyaya yazılmaz. Şifre yöneticilerinin gizli işaretlediği metinler alınmaz.',
+  procs: 'En çok işlemci ya da bellek kullanan programlar. Bir programa iki kez dokunmak onu zorla kapatır, kaydedilmemiş işler gider. Windows\'un kendi parçaları kapatılamaz.',
+  bright: 'Monitörün kendi parlaklığını değiştirir. Monitörün menüsünde "DDC/CI" açık olmalı; bazı monitörler ve televizyonlar desteklemez.',
+  cmd: 'Komut bu bilgisayarda gizli çalışır, çıktısı kutucukta görünür; dokununca hemen yenilenir. En çok 20 saniye bekler.',
+  msleep: 'Süre bitince ses yarım dakikada kısılır, müzik durdurulur, sonra ses eski seviyesine döner. Panel kapalı olsa da çalışır.',
+  push: 'Kendi scriptin ya da başka bir program buraya bir değer gönderir. Önce ⚙️ Ayarlar → Webhook\'u aç; örnek komut da orada.',
+  inbox: 'Scriptlerin gönderdiği son 20 bildirim; dokununca silinir. Bildirim gelince panelde ayrıca uyarı çıkar. Önce ⚙️ Ayarlar → Webhook\'u aç.',
   devices: 'Bilgisayardaki ses çıkışları ya da mikrofonlar; dokunduğun aygıt kullanılmaya başlar (oyunlar, müzik ve Discord için birlikte). Kullanılan yeşil çerçeveli görünür.',
 };
 
@@ -1758,6 +1915,7 @@ function widgetTab(body, b) {
     if (type === 'devices') b.show = b.show || 'output';
     else delete b.show;
     delete b.opt;
+    Object.assign(b, ownOpt(type));
     // a sound tile is all sliders and buttons: it has no press action of its own
     if (DeckWidgets.CTL[type]) { delete b.action; delete b.longPress; delete b.confirm; }
   }, { after: rerender }))));
@@ -1786,7 +1944,110 @@ function widgetTab(body, b) {
 
 // ---------- settings of the richer tiles ----------
 
+/** A title typed right here (the same as "Başlık" under Görünüm). */
+const titleField = (b, placeholder) => field('Başlık', h('input', { value: b.label || '', placeholder, maxLength: 40, style: 'width: 100%', oninput: (e) => setter(b, 'label')(e.target.value) }));
+const placeField = (o, onPick) => field('Hangi şehir?', row(
+  o.name ? h('span', { class: 'app-chip', text: '📍 ' + o.name }) : h('span', { class: 'hint', text: 'Seçilmedi' }),
+  h('button', { id: 'pick-place', text: o.name ? 'Değiştir' : '📍 Şehir seç', onclick: () => pickPlace(onPick) })));
+/** "5, 10, 15" <-> [5, 10, 15] */
+const minutesField = (label, o, set, fallback) => field(label, h('input', {
+  value: (o.presets || fallback).join(', '), style: 'width: 100%', class: 'mono',
+  oninput: (e) => { const l = e.target.value.split(/[^0-9]+/).map(Number).filter((n) => n > 0); set('presets', l.length ? l : undefined, renderGrid); },
+}));
+const RATES = [['USD', 'Dolar'], ['EUR', 'Euro'], ['GBP', 'Sterlin'], ['XAU', 'Gram altın'], ['CHF', 'İsviçre frangı'], ['JPY', 'Yen'], ['CNY', 'Yuan'], ['CAD', 'Kanada d.'], ['AUD', 'Avustralya d.'],
+  ['BTC', 'Bitcoin'], ['ETH', 'Ethereum'], ['SOL', 'Solana'], ['BNB', 'BNB'], ['XRP', 'XRP'], ['DOGE', 'Dogecoin'], ['AVAX', 'Avalanche']];
+const FEEDS = [['TRT Haber', 'https://www.trthaber.com/sondakika.rss'], ['NTV', 'https://www.ntv.com.tr/son-dakika.rss'], ['Anadolu Ajansı', 'https://www.aa.com.tr/tr/rss/default?cat=guncel'],
+  ['BBC Türkçe', 'https://feeds.bbci.co.uk/turkce/rss.xml'], ['Webtekno', 'https://www.webtekno.com/rss.xml'], ['DonanımHaber', 'https://www.donanimhaber.com/rss/tum/'], ['ShiftDelete', 'https://shiftdelete.net/feed']];
+const SIZES = [['s', 'Küçük'], ['m', 'Normal'], ['l', 'Büyük']];
+
 const TILE_FIELDS = {
+  weather(body, o, set, b, rerender) {
+    body.append(placeField(o, (p) => edit(() => { b.opt = Object.assign({}, b.opt, { name: p.name, lat: p.lat, lon: p.lon }); }, { after: rerender })),
+      field('Kaç günlük tahmin?', seg([[0, 'Yok'], [3, '3'], [5, '5'], [6, '6']], o.days === undefined ? 5 : o.days, (v) => set('days', v === 5 ? undefined : v))));
+  },
+  prayer(body, o, set, b, rerender) {
+    body.append(placeField(o, (p) => edit(() => { b.opt = { name: p.name, lat: p.lat, lon: p.lon, tz: p.tz }; }, { after: rerender })));
+  },
+  timer(body, o, set, b) {
+    const mode = o.mode || 'timer';
+    body.append(field('Tür', select([['timer', 'Zamanlayıcı (süre seç, bitince çalsın)'], ['watch', 'Kronometre'], ['pomodoro', 'Pomodoro (çalışma ve mola)'], ['until', 'Bir tarihe geri sayım']], mode, (v) => set('mode', v === 'timer' ? undefined : v))),
+      titleField(b, { timer: 'Örn. Çay', watch: 'Kronometre', pomodoro: 'Pomodoro', until: 'Örn. Tatil' }[mode]));
+    if (mode === 'timer') body.append(minutesField('Süre seçenekleri (dakika)', o, set, [5, 10, 15, 30]));
+    if (mode === 'pomodoro') {
+      const one = (key, label, fallback, max) => field(label, number(o[key] || fallback, 1, max, (v) => set(key, v === fallback ? undefined : v, renderGrid)));
+      body.append(row(one('work', 'Çalışma (dk)', 25, 180), one('rest', 'Mola (dk)', 5, 60), one('long', 'Uzun mola (dk)', 15, 120)), hint('Uzun mola her 4 turda bir gelir. Mola kendiliğinden başlar, yeni tur için dokunursun.'));
+    }
+    if (mode === 'until') body.append(field('Hangi tarih ve saate?', h('input', { id: 'f-date', type: 'datetime-local', value: o.date || '', onchange: (e) => set('date', e.target.value || undefined, renderGrid) })));
+  },
+  note(body, o, set, b) {
+    body.append(titleField(b, 'Not'), field('Yazı boyu', seg(SIZES, o.size || 'm', (v) => set('size', v === 'm' ? undefined : v))));
+  },
+  todo(body, o, set, b) {
+    body.append(titleField(b, 'Yapılacaklar'), check('Her gün işaretler silinsin (günlük rutin)', !!o.daily, (v) => set('daily', v || undefined)));
+  },
+  counter(body, o, set, b) {
+    body.append(titleField(b, 'Örn. Su'),
+      row(field('Kaçar kaçar?', number(o.step || 1, 1, 1000, (v) => set('step', v === 1 ? undefined : v, renderGrid))), field('Hedef (0: yok)', number(o.goal || 0, 0, 1000000, (v) => set('goal', v || undefined, renderGrid)))),
+      check('Her gün sıfırlansın', !!o.daily, (v) => set('daily', v || undefined)));
+  },
+  analog(body, o, set) {
+    body.append(check('Rakamlar görünsün', o.numbers !== false, (v) => set('numbers', v ? undefined : false)), check('Saniye ibresi', o.seconds !== false, (v) => set('seconds', v ? undefined : false)));
+  },
+  world(body, o, set) {
+    const list = o.cities || [];
+    const move = (i, d) => { const l = list.slice(); [l[i], l[i + d]] = [l[i + d], l[i]]; set('cities', l); };
+    body.append(field('Şehirler', h('div', { class: 'city-list' }, list.map((c, i) => h('div', { class: 'row' }, h('span', { class: 'grow', text: '🌍 ' + c.name }),
+      h('button', { class: 'ghost icon', text: '↑', disabled: i === 0, onclick: () => move(i, -1) }),
+      h('button', { class: 'ghost icon', text: '✕', title: 'Çıkar', onclick: () => set('cities', list.length > 1 ? list.filter((x) => x !== c) : undefined) })))),
+    list.length < 8 ? h('button', { id: 'pick-place', text: '+ Şehir ekle', onclick: () => pickPlace((p) => set('cities', list.concat({ name: p.name, tz: p.tz }))) }) : null));
+  },
+  rates(body, o, set) {
+    const now = o.codes || ['USD', 'EUR', 'XAU', 'BTC'];
+    body.append(field('Neler görünsün? (dokunduğun sıraya göre)', h('div', { class: 'chips' }, RATES.map(([code, name]) => h('button', {
+      class: 'chip' + (now.includes(code) ? ' on' : ''), text: name,
+      onclick: () => { const l = now.includes(code) ? now.filter((x) => x !== code) : now.concat(code); if (l.length && l.length <= 12) set('codes', l); },
+    })))));
+  },
+  news(body, o, set, b) {
+    body.append(titleField(b, 'Haberler'),
+      field('Haber akışı (RSS) adresi', h('input', { id: 'f-url', class: 'mono', value: o.url || '', placeholder: 'https://…/rss', style: 'width: 100%', oninput: (e) => set('url', e.target.value.trim() || undefined, renderGrid) }),
+        h('div', { class: 'chips' }, FEEDS.map(([name, url]) => h('button', { class: 'chip' + (o.url === url ? ' on' : ''), text: name, onclick: () => set('url', url) })))));
+  },
+  photos(body, o, set) {
+    const quick = h('div', { class: 'chips' });
+    api('GET', '/api/editor/photo-folders').then((r) => quick.append(...(r.folders || []).map((d) => h('button', { class: 'chip' + (o.dir === d ? ' on' : ''), text: '📁 ' + d.split('\\').slice(-2).join('\\'), title: d, onclick: () => set('dir', d) }))));
+    body.append(field('Resim klasörü', h('input', { id: 'f-dir', class: 'mono', value: o.dir || '', placeholder: 'C:\\Kullanıcılar\\…\\Resimler', style: 'width: 100%', oninput: (e) => set('dir', e.target.value.trim().replace(/^"|"$/g, '') || undefined, renderGrid) }), quick),
+      field('Ne kadar dursun?', select([[10, '10 saniye'], [30, '30 saniye'], [60, '1 dakika'], [300, '5 dakika'], [1800, '30 dakika']].map(([v, t]) => [String(v), t]), String(o.every || 30), (v) => set('every', v === '30' ? undefined : Number(v)))),
+      check('Karışık sırada', o.shuffle !== false, (v) => set('shuffle', v ? undefined : false)),
+      check('Resmin tamamı görünsün (kenarlarda boşluk kalabilir)', !!o.whole, (v) => set('whole', v || undefined)));
+  },
+  trackpad(body, o, set) {
+    body.append(field('İmleç hızı', seg([[1, 'Yavaş'], [2, '2'], [3, 'Normal'], [4, '4'], [5, 'Hızlı']], o.speed || 3, (v) => set('speed', v === 3 ? undefined : v))),
+      check('Doğal kaydırma (sayfa parmağı izlesin)', o.natural !== false, (v) => set('natural', v ? undefined : false)));
+  },
+  clips(body, o, set) {
+    body.append(check('Dokununca kopyalamakla kalma, imlecin olduğu yere yapıştır (Ctrl+V)', !!o.paste, (v) => set('paste', v || undefined)));
+  },
+  procs(body, o, set) {
+    body.append(field('Neye göre sıralansın?', seg([['cpu', 'İşlemci'], ['mem', 'Bellek']], o.sort || 'cpu', (v) => set('sort', v === 'cpu' ? undefined : v))));
+  },
+  cmd(body, o, set, b) {
+    body.append(titleField(b, 'Komut'),
+      field('Komut', h('input', { id: 'f-command', class: 'mono', value: o.command || '', placeholder: 'örn. ping -n 1 google.com | findstr ms', style: 'width: 100%', oninput: (e) => set('command', e.target.value || undefined, renderGrid) }),
+        hint('Komut istemi (cmd) komutu. PowerShell için: powershell -NoProfile -Command "…"')),
+      field('Ne sıklıkla çalışsın?', select([[5, '5 saniyede bir'], [15, '15 saniyede bir'], [60, 'Dakikada bir'], [300, '5 dakikada bir'], [3600, 'Saatte bir']].map(([v, t]) => [String(v), t]), String(o.every || 60), (v) => set('every', v === '60' ? undefined : Number(v)))),
+      field('Yazı boyu', seg(SIZES, o.size || 'm', (v) => set('size', v === 'm' ? undefined : v))));
+  },
+  msleep(body, o, set) { body.append(minutesField('Süre seçenekleri (dakika)', o, set, [15, 30, 45, 60])); },
+  push(body, o, set, b) {
+    body.append(titleField(b, 'Örn. Oda sıcaklığı'),
+      field('Değerin adı (scriptte "key")', h('input', { id: 'f-key', class: 'mono', value: o.key || '', placeholder: 'sicaklik', style: 'width: 100%', oninput: (e) => set('key', e.target.value.trim() || undefined, renderGrid) }), hint('Harf, rakam, - ve _ (Türkçe harf olmaz).')),
+      field('Birimi', h('input', { value: o.unit || '', placeholder: '°C', maxLength: 12, oninput: (e) => set('unit', e.target.value || undefined, renderGrid) })),
+      h('button', { class: 'ghost', text: '⚙️ Webhook ayarları ve örnekler', onclick: () => openSettings('hooks') }));
+  },
+  inbox(body, o, set, b) {
+    body.append(titleField(b, 'Bildirimler'), h('button', { class: 'ghost', text: '⚙️ Webhook ayarları ve örnekler', onclick: () => openSettings('hooks') }));
+  },
   lyrics(body, o, set) {
     body.append(field('Yazı boyu', seg([['s', 'Küçük'], ['m', 'Normal'], ['l', 'Büyük']], o.size || 'm', (v) => set('size', v === 'm' ? undefined : v))));
   },
@@ -1812,6 +2073,27 @@ const TILE_FIELDS = {
       o.show || 'control', (v) => set('show', v === 'control' ? undefined : v))));
   },
 };
+
+/** A city by name: onPick({ name, lat, lon, tz }). */
+function pickPlace(onPick) {
+  const { body, close } = openModal('📍 Şehir seç');
+  const list = h('div', { class: 'app-list' });
+  let timer = null;
+  let asked = 0;
+  const look = async (q) => {
+    const me = ++asked;
+    if (q.length < 2) { list.replaceChildren(h('div', { class: 'pad hint', text: 'En az iki harf yaz.' })); return; }
+    list.replaceChildren(h('div', { class: 'pad hint', text: 'Aranıyor…' }));
+    const r = await api('GET', '/api/editor/places?q=' + encodeURIComponent(q));
+    if (me !== asked) return; // typed on meanwhile
+    if (!r.ok || !r.places.length) { list.replaceChildren(h('div', { class: 'pad hint', text: r.error || 'Bulunamadı' })); return; }
+    list.replaceChildren(...r.places.map((p) => h('button', { class: 'app', onclick: () => { close(); onPick(p); } }, h('span', { class: 'app-name', text: p.name }), h('span', { class: 'app-id', text: p.where }))));
+  };
+  const search = h('input', { class: 'search', placeholder: 'Şehir ya da ilçe… (örn. İzmir, Kadıköy, Tokyo)', oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => look(e.target.value.trim()), 350); } });
+  body.append(search, list);
+  look('');
+  search.focus();
+}
 
 /** Favourites (shown first) and hidden games of a game library tile. */
 async function editGames(b) {
@@ -2179,7 +2461,7 @@ function renderAction(wrap, a, opts = {}) {
   const builders = {
     open: openFields, keys: keysFields, media: mediaFields, text: textFields, cmd: cmdFields, macro: macroFields, page: pageFields,
     obs: obsFields, wait: waitFields, soundpad: soundpadFields, steam: steamFields, discord: discordFields, audio: audioFields,
-    system: systemFields, cycle: macroFields,
+    system: systemFields, cycle: macroFields, wol: wolFields, panel: panelFields,
   };
   const build = builders[a.type];
   if (build) build(body, a, Object.assign({}, opts, { rerender }));
@@ -2385,6 +2667,21 @@ function obsFields(body, a, opts) {
       hint('obs-websocket 5 isteklerinin listesi: github.com/obsproject/obs-websocket → docs → protocol.md'));
   }
   body.append(hint('OBS bağlantısı (adres ve şifre) için sağ üstteki ⚙️ Ayarlar → OBS Studio.'));
+}
+
+function wolFields(body, a, opts) {
+  body.append(
+    field('Uyandırılacak bilgisayarın MAC adresi', h('input', { id: rootId(opts, 'f-mac'), class: 'mono', value: a.mac || '', placeholder: '1A:2B:3C:4D:5E:6F', style: 'width: 100%', oninput: (e) => setter(a, 'mac')(e.target.value.trim()) }),
+      hint('O bilgisayarda komut istemine "getmac" yaz; ağ kartının adresi görünür.')),
+    h('details', { class: 'more' }, h('summary', { text: 'Gelişmiş' }), field('Yayın adresi (isteğe bağlı)',
+      h('input', { class: 'mono', value: a.ip || '', placeholder: '192.168.1.255', oninput: (e) => setter(a, 'ip')(e.target.value.trim()) }), hint('Birden çok ağ kartı varsa ve uyanmıyorsa kendi ağının yayın adresini yaz.'))),
+    hint('O bilgisayarın BIOS\'unda ve ağ kartı ayarında "Wake-on-LAN" açık olmalı; genelde kabloyla bağlı olması gerekir. Sinyal gönderilir, uyanıp uyanmadığı bilinemez.'));
+}
+
+function panelFields(body, a, opts) {
+  body.append(field('Panel ne yapsın?', select([['light', '🔦 Beyaz ışık'], ['overview', '🗂️ Bütün sayfaları göster'], ['dark', '🌑 Dokunana kadar karart']], a.do || 'light', (v) => edit(() => { a.do = v; delete a.min; }, { after: opts.rerender }))));
+  if (a.do === 'light') body.append(field('En fazla kaç dakika yansın?', number(a.min || 5, 1, 60, (v) => setter(a, 'min')(v === 5 ? undefined : v))));
+  body.append(hint('Sadece bastığın telefon ya da tablette olur. Kapatmak için ekrana dokun.' + (a.do === 'light' ? ' Işığın gücü cihazın kendi ekran parlaklığı kadardır.' : '')));
 }
 
 function waitFields(body, a) {
@@ -3011,6 +3308,36 @@ async function openSettings(focusOn) {
     dcStatus,
     hint('Secret ve Discord izni sadece bu bilgisayarda (ayarlar.json) durur; telefona gönderilmez. Butonların çalışması için Discord uygulaması açık olmalı.'));
 
+  // webhook: scripts send values, notifications and page changes to the panel
+  const hookBox = h('div');
+  let shell = 'cmd';
+  const drawHooks = (k) => {
+    const base = `http://127.0.0.1:${r.portInUse}`;
+    // only plain letters: neither cmd nor PowerShell passes "ü" on unharmed everywhere
+    const json = (data) => JSON.stringify(data).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+    const example = (what, data) => (shell === 'cmd'
+      ? `curl.exe -s -X POST ${base}/api/${what} -H "X-Deck-Key: ${k.key}" -H "Content-Type: application/json" -d "${json(data).replace(/"/g, '\\"')}"`
+      : `Invoke-RestMethod ${base}/api/${what} -Method Post -ContentType application/json -Headers @{'X-Deck-Key'='${k.key}'} -Body '${json(data).replace(/'/g, "''")}'`);
+    const code = (title, text) => field(title, h('div', { class: 'row' }, h('input', { class: 'mono', readOnly: true, value: text, style: 'flex:1', onclick: (e) => e.target.select() }),
+      h('button', { text: 'Kopyala', onclick: async () => { await navigator.clipboard.writeText(text); toast('Kopyalandı ✓'); } })));
+    hookBox.replaceChildren(check('Scriptler ve başka programlar panele veri gönderebilsin', k.on, async (v) => { const res = await saveSettings({ hooks: { on: v } }, true); if (res) drawHooks(res.settings.hooks); }),
+      ...(k.on ? [
+        code('Anahtar (başkasına verme)', k.key),
+        h('button', { class: 'ghost', text: '🎲 Yeni anahtar', onclick: async () => {
+          if (!confirm('Anahtar değişsin mi? Eski anahtarı kullanan scriptler çalışmaz olur.')) return;
+          const res = await saveSettings({ hooks: { newKey: true } }, true);
+          if (res) drawHooks(res.settings.hooks);
+        } }),
+        field('Örnek komutlar', seg([['cmd', 'Komut istemi (.bat)'], ['ps', 'PowerShell']], shell, (v) => { shell = v; drawHooks(k); })),
+        code('Bildirim gönder', example('notify', { title: 'Yedekleme', text: 'Bitti' })),
+        code('"Dışarıdan gelen değer" kutucuğuna değer gönder', example('push', { key: 'sicaklik', value: '21.5' })),
+        code('Panelde sayfa aç', example('goto', { page: S.data.pages[0].name })),
+        hint('Aynı ağdaki başka bir cihazdan göndermek için 127.0.0.1 yerine bu bilgisayarın adresini yaz. "sound": "alarm" eklersen dokunulana kadar çalar.'),
+      ] : [hint('Örneğin yedekleme scriptin bitince panelde bildirim çıkarabilir ya da bir kutucukta kendi sayını gösterebilirsin. Kapalıyken bütün istekler geri çevrilir.')]));
+  };
+  drawHooks(r.hooks || { on: false, key: '' });
+  const hookSec = section('Webhook (scriptler için)', hookBox);
+
   // sound profiles: how the sound is now, under a name; a button brings it back
   const profList = h('div', { class: 'prof-list' }, h('p', { class: 'hint', text: 'Yükleniyor…' }));
   const profName = h('input', { placeholder: 'Profil adı (örn. Oyun)', maxLength: 40, style: 'flex:1' });
@@ -3078,7 +3405,8 @@ async function openSettings(focusOn) {
       h('label', { class: 'upload', title: 'Dışa aktarılmış bir dosyayı yükle' }, '⬆ İçe aktar', importInput),
       h('button', { class: 'ghost', text: '📂 Veri klasörü', title: S.info.dataDir || '', onclick: openDataFolder })));
 
-  body.replaceChildren(appSec, pinSec, profSec, obsSec, dcSec, filesSec);
+  body.replaceChildren(appSec, pinSec, profSec, obsSec, dcSec, hookSec, filesSec);
+  if (focusOn === 'hooks') hookSec.scrollIntoView({ block: 'start' });
   if (focusOn === 'profiles') {
     profSec.scrollIntoView({ block: 'start' });
     profName.focus();
@@ -3159,6 +3487,10 @@ $('#page-stay').addEventListener('change', (e) => edit(() => {
   if (e.target.checked) curPage().stay = true;
   else delete curPage().stay;
 }, { after: null }));
+$('#page-rotate').addEventListener('change', (e) => edit(() => {
+  if (e.target.checked) curPage().rotate = true;
+  else delete curPage().rotate;
+}, { after: renderPanelOpts }));
 $('#page-hidden').addEventListener('change', (e) => edit(() => {
   if (e.target.checked) curPage().hidden = true;
   else delete curPage().hidden;

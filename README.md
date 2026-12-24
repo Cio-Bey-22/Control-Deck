@@ -62,6 +62,7 @@ Düzenleyicide soldaki **Tablet ve telefon** bölümü, panele dokunulmadığın
 - **🌙 Gece ekranı:** seçtiğin saatlerde (örneğin 23:00–07:00) 15 saniye dokunulmazsa butonlar kaybolur, siyah ekranda büyük bir saat kalır.
   Saatin rengi (sıcak, beyaz, kırmızı) ve parlaklığı seçilir. Saat dakikada bir birkaç piksel kayar, ekranda iz bırakmaz.
 - **Dokunulmazsa ilk sayfaya dön:** 30 saniye ile 10 dakika arası. Bir sayfada kalınsın istiyorsan o sayfada **📌 Bu sayfada kal**'ı işaretle.
+- **Sayfalar kendiliğinden sırayla dönsün:** kimse dokunmazken **🔄 Sırayla gösterilsin** işaretli sayfalar 15 saniye ile 5 dakika arası bir sürede birbirini izler.
 - **Dokunulmazsa ekranı karart:** ekran tamamen siyaha döner. Web sayfası cihazın gerçek parlaklığını değiştiremez; ekranın hiç kapanmaması için cihazın kendi ayarı gerekir (aşağıdaki tablo).
 - **Bilgisayar kapalıyken saat göster:** bilgisayar kapalıysa ya da uykudaysa panel saati gösterir ve bağlantıyı bekler; bilgisayar açılınca butonlar kendiliğinden geri gelir.
 
@@ -109,6 +110,21 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **Yayın kutucukları** (OBS Studio bölümünde): **OBS kumandası** (yayın ve kayıt süresi, tekrar kaydetme, sanal kamera), **sahne listesi**, **ses mikseri**, **kaynakları göster / gizle**.
   Yayını başlatmak ve bitirmek, kaydı bitirmek iki dokunuş ister. **🔴 Yayında ışığı** OBS yayındayken ya da bir program kamera / mikrofon kullanırken yanar.
 - **Discord ses kanalları:** seçtiğin sunucunun kanalları ve içindekiler; dokununca girersin. Soldaki **Tablet ve telefon → 💬 Discord'da ses kanalındayken altta şerit göster** ile her sayfada altta kimlerin olduğu, sustur, sağırlaştır ve çık düğmeleri görünür.
+- **Günlük kutucuklar:**
+  - **⛅ Hava durumu**, **🕌 Namaz vakitleri**, **🌍 Dünya saatleri:** şehri adıyla ararsın. Vakitler bu bilgisayarda hesaplanır, Diyanet takviminden 1 dakika kadar farklı olabilir.
+  - **⏱️ Zamanlayıcı**, **kronometre**, **🍅 pomodoro** ve bir tarihe **geri sayım**. Süre dolunca hangi sayfa açık olursa olsun uyarı çıkar ve çalar. Control Deck kapanıp açılsa da süre işler.
+  - **📝 Not**, **✅ Yapılacaklar**, **🔢 Sayaç:** panelden yazılır, bütün cihazlarda aynıdır; bilgisayarda `kutucuklar.json` dosyasında durur.
+  - **📅 Takvim**, **🕰️ Analog saat**, **🖼️ Fotoğraf çerçevesi** (bir klasördeki resimler sırayla), **📰 Haberler** (RSS; dokununca bilgisayarda açılır).
+  - **💱 Döviz, altın, kripto:** Türk lirası karşılığı. Gram altın dünya fiyatından hesaplanan yaklaşık değerdir, kuyumcu fiyatı değildir. Kurlar bilgi içindir, gecikmeli olabilir.
+- **Bilgisayarı kullan:**
+  - **🖱️ Dokunmatik fare:** tek parmak imleci taşır, dokunmak tıklar; iki parmak kaydırır, iki parmakla dokunmak sağ tıktır; basılı tutup sürüklersen sol tuş basılı kalır.
+  - **⌨️ Klavye:** tabletten yazdığın, bilgisayarda imlecin olduğu yere gider. Enter, oklar, kopyala, yapıştır düğmeleri de var.
+  - **📋 Pano geçmişi:** kopyaladığın son 10 metin. Dosyaya yazılmaz; şifre yöneticilerinin gizli işaretlediği metinler alınmaz.
+  - **📊 Çalışan programlar** (iki dokunuşla zorla kapatır), **🔆 Ekran parlaklığı** (monitörün menüsünde DDC/CI açık olmalı), **📟 Komut çıktısı**.
+- **🌙 Müzik uyku zamanlayıcısı** (Medya ve ses bölümünde): süre bitince ses yavaşça kısılır, müzik durur, ses eski seviyesine döner.
+- **⏰ Başka bilgisayarı uyandır** (Sistem bölümünde): ağdaki bir bilgisayarı Wake-on-LAN ile açar.
+- **Panelin kendisi** (Panel bölümünde): **🔦 Beyaz ışık** ekranı bembeyaz yapar, **🗂️ Bütün sayfalar** sayfaları küçük resim olarak gösterir (sol üstteki sayfa adına dokunmak da aynısını yapar), **🌑 Paneli karart** dokunana kadar siyah ekran gösterir.
+- **📈 Dışarıdan gelen değer** ve **🔔 Bildirimler** (Script ve otomasyon bölümünde): kendi scriptlerin panele değer ve bildirim gönderir (aşağıda, Ayarlar → Webhook).
 - **🧭 Kurallar** (üst çubukta): bir şey olunca panel kendiliğinden bir sayfaya geçer, bitince geri döner: bir program öne gelince, oyun açılınca, müzik çalınca, Discord'da ses kanalındayken, OBS yayındayken ya da mikrofon kullanılırken.
   İstersen o anda bir eylem de çalışır (örneğin oyun açılınca "Oyun" ses profili). Birkaç kural birden doğruysa listede üstteki kazanır.
 - **🔂 Sırayla geçen buton:** her basışta listedeki sıradaki eylemi çalıştırır, sonuncudan sonra başa döner.
@@ -127,7 +143,8 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **Sayfalar:** **+ Sayfa** alttaki sekmelere yeni sayfa ekler. **+ Klasör** sekmelerde görünmeyen, bir butonla açılan alt sayfa yapar; panelde sol üstte **‹ Geri** çıkar.
 - **Izgara:** Mini 3×2, Standart 5×3, Geniş 4×3, Kare 4×4, XL 8×4 ya da istediğin sütun × satır. Telefon ya da tablet dikey tutulunca satır ve sütun yer değiştirir
   (büyük buton ya da kutucuk olan sayfa olduğu gibi yan çevrilir, böylece kutucuklar bozulmaz).
-- **Görünüm:** arka plan, varsayılan buton rengi, köşe yuvarlaklığı, butonlar arası boşluk, üst çubuk, alt sekmeler, tık sesi.
+- **Görünüm:** 12 hazır tema, arka plan, varsayılan buton rengi, köşe yuvarlaklığı, butonlar arası boşluk, üst çubuk, alt sekmeler, tık sesi.
+  **Duvar kâğıdı** (karartma ve bulanıklıkla), yarı saydam butonlar, yazı tipi, sayfa geçişi ve yuvarlak kare simgeler de burada. **🎨** seçeneğiyle arka plan çalan şarkının kapağının rengini alır.
 - **Kısayollar:** Ctrl+Z / Ctrl+Y geri al / yinele, Ctrl+C / Ctrl+V butonu kopyala / yapıştır, Ctrl+D çoğalt, Delete sil, Esc seçimi kaldır.
 
 Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
@@ -141,6 +158,7 @@ Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
 | Ses profilleri | Şu anki ses ayarlarını bir adla kaydet; uygula, güncelle, sil |
 | OBS Studio | WebSocket adresi ve şifresi, **Bağlantıyı dene** |
 | Discord | Discord butonları için Client ID ve Client Secret, **Bağlan** |
+| Webhook | Scriptlerin panele veri göndermesi: aç / kapat, anahtar, örnek komutlar |
 | Yedekler ve dosyalar | Günlük yedekler (son 14 gün) ve geri yükleme, butonları dışa / içe aktarma, veri klasörünü açma |
 
 ### OBS
@@ -162,6 +180,19 @@ Secret ve izin sadece bu bilgisayarda, `ayarlar.json`'da durur. Butonların çal
 Discord'un yayını (Go Live) başlatan bir komutu yok. Yayın için **OBS → Yayın başlat / durdur** butonunu kullan.
 Discord'un **Ayarlar → Tuş Atamaları**'nda bir tuş atadığın her şey (ör. ekran paylaşımı) için de **Kısayol tuşu** butonu kullanılabilir.
 
+### Webhook (scriptler için)
+
+**Ayarlar → Webhook**'u açınca bir anahtar oluşur. Bu bilgisayardaki ya da ev ağındaki bir script, bu anahtarla panele üç şey gönderebilir. Kapalıyken bütün istekler geri çevrilir.
+Komut istemi ve PowerShell için hazır örnekler aynı yerde; **Kopyala**'ya bas.
+
+| Adres (`POST`, JSON) | Gövde | Ne yapar |
+|---|---|---|
+| `/api/notify` | `{ "title": "Yedekleme", "text": "Bitti", "icon": "💾", "color": "#2f855a", "sound": "alarm" }` | Panelde uyarı çıkar, **Bildirimler** kutucuğuna eklenir. `sound`: `false` sessiz, `"alarm"` dokunulana kadar çalar |
+| `/api/push` | `{ "key": "sicaklik", "value": "21.5", "unit": "°C", "color": "#e53e3e" }` | Aynı adlı **Dışarıdan gelen değer** kutucuğunu günceller |
+| `/api/goto` | `{ "page": "Oyun" }` | Panelde sayfa açar |
+
+Anahtar `X-Deck-Key` başlığında gider. İstek `Content-Type: application/json` olmalı. Webhook ile buton çalıştırılamaz.
+
 ## Veri klasörü
 
 Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü düğmesi açar):
@@ -170,6 +201,7 @@ Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü
 |---|---|
 | `butonlar.json` | Sayfalar ve butonlar |
 | `ayarlar.json` | PIN, port, OBS şifresi, Discord Client Secret ve izni, ses profilleri. **Kimseyle paylaşma** |
+| `kutucuklar.json` | Notlar, yapılacaklar, sayaçlar ve çalışan zamanlayıcılar |
 | `icons/` | Yüklediğin resimler ve uygulama simgeleri |
 | `yedekler/` | Her günün ilk değişikliğinden önceki hâli |
 | `deck.log` | Kayıtlar |
@@ -204,9 +236,11 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 
 - `grid`: yatay ekranda kaç sütun × kaç satır. Dikey tutunca otomatik çevrilir (5×3 → 3×5).
 - `style`: hepsi isteğe bağlı. `radius` köşe (0–50), `gap` boşluk (0–40), `bar` üst çubuk, `tabs` alt sekmeler.
+  `wallpaper` `icons` klasöründeki bir resim, `wallDim` karartma (0–90), `wallBlur` bulanıklık (0–30), `glass` butonların doluluğu (10–100),
+  `font` (`serif`, `round`, `mono`, `narrow`), `anim` (`zoom`, `slide`, `fade`, `none`), `iconBox` ve `tint` (`true`).
 - `panel`: isteğe bağlı, dokunulmayan panel için. `"night": { "on": true, "from": "23:00", "to": "07:00", "clock": "warm", "bright": 60 }` gece ekranı
   (`clock`: `warm`, `white`, `red`; `bright`: 10–100), `"idleHome": 60` saniye sonra ilk sayfaya dön, `"idleDim": 5` dakika sonra karart, `"offlineClock": false` bilgisayar kapalıyken saati gösterme,
-  `"dcbar": true` Discord şeridi.
+  `"dcbar": true` Discord şeridi, `"rotate": 30` saniyede bir `"rotate": true` olan sayfalar arasında dön.
 - `rules`: isteğe bağlı kurallar, üstteki önce: `[{ "when": "app", "app": "photoshop, illustrator", "page": "Tasarım" }, { "when": "game", "page": "Oyun", "action": { "type": "audio", "do": "profile", "name": "Oyun" } }]`.
   `when`: `app`, `game`, `media`, `voice`, `obs`, `mic`. `"on": false` kuralı kapatır.
 - Butonlar soldan sağa, yukarıdan aşağı sıralanır. `null` boş bir kare bırakır.
@@ -250,7 +284,23 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `soundpad` | `{ "type": "soundpad", "title": "Alkış", "to": "mic" }` | `do`: `play` (varsayılan), `stop`, `pause`, `random`. Ses `title` (Soundpad'deki adı), `file` ya da `index` ile bulunur. `to`: `both` (varsayılan), `speakers`, `mic` |
 | `steam` | `{ "type": "steam", "account": "giris_adi" }` | Steam'i kapatıp bu hesapla (Steam giriş adı) yeniden açar |
 | `audio` | `{ "type": "audio", "do": "app", "app": "spotify", "step": -10 }` | `do`: `mic` (`"state"`: `toggle`, `on` = sustur, `off`), `output` / `input` (`"device"`: aygıtın adı ya da bir kısmı; `"device2"` de verilirse her basışta ikisi arasında geçer), `app` (`"app"`: programın dosya adı; `"step"`: -100…100 ya da `"mute"`: `toggle`, `on`, `off`), `ptt` (bas-konuş; sadece butonun kendi eylemi olabilir, iki durumlu ya da makro içinde olamaz), `panic` / `unpanic` (acil sessiz / geri al), `micsoff` / `micson` (bütün mikrofonlar ve OBS sanal kamerası / mikrofonları geri aç), `profile` (`"name"`: ses profilinin adı) |
+| `wol` | `{ "type": "wol", "mac": "1A:2B:3C:4D:5E:6F" }` | Ağdaki bilgisayarı uyandırır. `"ip"`: isteğe bağlı yayın adresi |
+| `panel` | `{ "type": "panel", "do": "light" }` | `do`: `light` (beyaz ışık, `"min"`: en fazla kaç dakika), `overview` (bütün sayfalar), `dark` (karart) |
 | `system` | `{ "type": "system", "do": "lock" }` | `do`: `lock` (kilitle), `screenoff` (ekranları kapat), `sleep` (uyku), `hibernate` (hazırda beklet), `restart` (yeniden başlat), `shutdown` (kapat); bu dördüne `"confirm": true` vermek iyi olur. `plan` güç planını değiştirir (`"plan"`: `high`, `balanced`, `saver`) |
+
+#### Yeni kutucukların ayarları
+
+Ayarlar butonun `opt` alanında durur; hepsini düzenleyiciden seçmek daha kolaydır. `id` her zamanlayıcı, not, liste ve sayaç için ayrı olmalı.
+
+| `widget` | `opt` |
+|---|---|
+| `weather`, `prayer` | `{ "name": "İzmir", "lat": 38.41, "lon": 27.14 }`; hava için `"days"` (0–6), vakitler için `"tz": "Europe/Istanbul"` |
+| `timer` | `{ "id": "cay", "presets": [3, 5, 10] }`; `"mode"`: `watch`, `pomodoro` (`work`, `rest`, `long`), `until` (`"date": "2027-01-01T00:00"`) |
+| `note`, `todo`, `counter` | `{ "id": "su" }`; not `size`, liste `daily`, sayaç `step`, `goal`, `daily` |
+| `calendar`, `analog`, `world` | analog: `numbers`, `seconds`; dünya: `"cities": [{ "name": "Tokyo", "tz": "Asia/Tokyo" }]` |
+| `rates`, `news`, `photos` | `"codes": ["USD", "XAU", "BTC"]`; `"url"`; `"dir"`, `every`, `shuffle`, `whole` |
+| `trackpad`, `keyboard`, `clips`, `procs`, `bright` | fare: `speed` (1–5), `natural`; pano: `paste`; programlar: `"sort": "mem"` |
+| `cmd`, `msleep`, `push`, `inbox` | `"command"`, `every`, `size`; `presets`; `"key"`, `unit` |
 
 #### Tuş adları (`keys` için)
 
@@ -268,9 +318,13 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 ## Güvenlik
 
 - Sunucu sadece ev ağından (192.168.x.x, 10.x.x.x vb.) gelen bağlantıları kabul eder, internetten gelenleri reddeder.
-- İnternete sadece şunlar için çıkılır: güncelleme denetimi (GitHub), **Şarkı sözleri** kutucuğunu eklersen LRCLIB'e şarkı sorgusu, kapağı bilgisayarda olmayan oyunların kapağı ve Discord profil resimleri.
+- İnternete sadece şunlar için çıkılır: güncelleme denetimi (GitHub), kapağı bilgisayarda olmayan oyunların kapağı, Discord profil resimleri ve eklediğin kutucuklar:
+  **Şarkı sözleri** (LRCLIB), **Hava durumu** ve şehir arama (Open-Meteo; seçtiğin şehrin yeri gönderilir), **Döviz** (Frankfurter, CoinGecko), **Haberler** (yazdığın adres).
 - PIN 5 kez yanlış girilirse o cihaz 1 dakika bekletilir.
-- Telefon ya da tablet hiçbir zaman komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
+- Telefon ya da tablet komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
+- **Dokunmatik fare** ve **Klavye** kutucuklarını eklersen durum değişir: PIN'i bilen bir cihaz bilgisayarı fare ve klavyeyle kullanabilir. **Pano geçmişi** de kopyaladığın metinleri panelde gösterir.
+  Bu kutucuklar hiçbir sayfada yoksa sunucu bu istekleri kabul etmez.
+- Webhook kapalı gelir. Açıkken sadece anahtarı bilen programlar değer, bildirim ve sayfa değişikliği gönderebilir; buton çalıştıramaz.
 - Düzenleyici sadece bu bilgisayardan açılır. Tarayıcında açık başka bir web sitesi Control Deck'e istek gönderemez.
 - Modeminde 7700 portunu dışarıya **açma** (port yönlendirme yapma).
 
@@ -285,6 +339,10 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 | "Hazırda bekletme bu bilgisayarda kapalı" | Komut İstemi'ni yönetici olarak aç: `powercfg /hibernate on` |
 | Bas-konuş bıraktıktan sonra mikrofon açık kaldı | Olmaması gerekir: bağlantı koparsa 3 saniyede kendiliğinden kapanır. Kalırsa butona bir kez daha basılı tutup bırak |
 | Ses profili "aygıt bulunamadı" diyor | Profili kaydederken takılı olan kulaklık ya da mikrofon şu an takılı değil. Takıp yeniden uygula ya da profili **⟳ Güncelle** |
+| Yeni sürümün özellikleri iPad'de ya da telefonda görünmüyor | Panel kendini yeniler, Safari'den bir şey güncellemek gerekmez. Yeni kutucukları önce bilgisayardaki düzenleyiciden bir kareye eklemelisin. Yine de eski görünürse ana ekrandaki **Deck** uygulamasını kapatıp aç |
+| Zamanlayıcı bitince ses çıkmıyor | Tarayıcılar, sayfaya en az bir kez dokunulmadan ses çalmaz. iPhone / iPad sessizdeyse de ses çıkmaz |
+| Parlaklık kutucuğu "ayarlanamıyor" diyor | Monitörün kendi menüsünden **DDC/CI**'yı aç. Bazı monitörler ve televizyonlar desteklemez |
+| Dokunmatik fare bir pencerede çalışmıyor | O pencere yönetici olarak çalışıyordur (Görev Yöneticisi gibi). Control Deck'i de yönetici olarak çalıştır |
 | Panel gece saatini göstermiyor | Gece ekranı sadece seçilen saatlerde ve 15 saniye dokunulmayınca gelir. Panelin 1.3.0 sürümü olmalı: sayfayı bir kez yenile |
 | Discord butonu "Discord bağlı değil" diyor | **Ayarlar → Discord**'daki kurulumu yap. "Client ID geçersiz": ID'yi yanlış kopyalamışsın. "Redirects": 3. adımdaki `http://localhost`'u ekle |
 | Soundpad butonu "Soundpad açık değil" diyor | Soundpad'i aç. Ses adını Soundpad'de değiştirdiysen butondaki sesi yeniden seç |
@@ -334,6 +392,9 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `lib/helper.js` + `helper/deck-helper.ps1` | Tuş gönderen, program açan, uygulama simgelerini çıkaran, ses aygıtlarını ve şu an çalanı okuyan PowerShell yardımcısı |
 | `lib/live.js` | Canlı kutucuklar ve butonlar için: şu an çalan şarkı ve kapağı, mikrofon ve ses aygıtı durumu |
 | `lib/tiles.js` + `public/tiles.js` | Zengin kutucuklar: verisi, ayarları ve dokunuşları (sunucu) + çizimi (panel) |
+| `lib/tiles-daily.js` + `public/daily.js` | Günlük kutucuklar: hava, zamanlayıcı, not, takvim, vakitler (`lib/prayer.js`), döviz, haber, fotoğraf |
+| `lib/tiles-pc.js` + `public/pc.js` | Fare, klavye, pano, programlar, parlaklık, komut çıktısı, script kutucukları |
+| `lib/store.js` | Not, liste, sayaç ve zamanlayıcıların `kutucuklar.json` dosyası |
 | `lib/rules.js` | Kurallar: hangi durumda hangi sayfa |
 | `lib/games.js`, `lib/lyrics.js` | Yüklü oyunlar ve kapakları; şarkı sözleri |
 | `lib/obs.js`, `lib/obswatch.js` | OBS WebSocket bağlantısı; yayın, sahne ve ses durumunu izleme |

@@ -8,6 +8,9 @@
 'use strict';
 
 const { execFileSync, spawnSync } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const pkg = require('../package.json');
 
 function gh(args) {
@@ -24,10 +27,15 @@ if (!token) {
 }
 
 const tag = 'v' + pkg.version;
+const SLUG = 'Cio-Bey-22/Control-Deck';
+let started = false; // a release that an earlier run left half done: this run finishes it
 try {
-  gh(['release', 'view', tag, '--repo', 'Cio-Bey-22/Control-Deck', '--json', 'tagName']);
-  console.error(`${tag} zaten yayımlanmış. Önce sürümü artır: npm version patch`);
-  process.exit(1);
+  const names = JSON.parse(gh(['release', 'view', tag, '--repo', SLUG, '--json', 'assets'])).assets.map((a) => a.name);
+  if (names.includes('latest.yml')) {
+    console.error(`${tag} zaten yayımlanmış. Önce sürümü artır: npm version patch`);
+    process.exit(1);
+  }
+  started = true;
 } catch { /* no release with this tag yet: good */ }
 
 // GitHub only publishes a release whose tag already exists, so the tag goes up first
@@ -43,38 +51,28 @@ try { git(['rev-parse', '-q', '--verify', 'refs/tags/' + tag]); } catch { tagged
 if (!tagged) git(['tag', tag]);
 git(['push', 'origin', 'HEAD', 'refs/tags/' + tag]);
 
-console.log(`Control Deck ${tag} derleniyor ve GitHub'a yükleniyor...`);
+console.log(`Control Deck ${tag} derleniyor...`);
 const cli = require.resolve('electron-builder/cli.js');
-const r = spawnSync(process.execPath, [cli, '--win', '--publish', 'always'], {
-  stdio: 'inherit',
-  env: Object.assign({}, process.env, { GH_TOKEN: token }),
-});
+const r = spawnSync(process.execPath, [cli, '--win', '--publish', 'never'], { stdio: 'inherit' });
 if (r.status !== 0) process.exit(r.status === null ? 1 : r.status);
 
-// electron-builder uploads its files side by side, and sometimes each upload creates its own release for the
-// same tag (v1.1.0 ended up as two). The updater reads the newest release only, so everything is moved into the
-// one that has latest.yml and the others are removed (the tag stays).
-const REPO = 'repos/Cio-Bey-22/Control-Deck';
-const path = require('path');
-const ghEnv = Object.assign({}, process.env, { GH_TOKEN: token });
-function api(args) {
-  return execFileSync('gh', ['api', ...args], { encoding: 'utf8', env: ghEnv, stdio: ['ignore', 'pipe', 'pipe'] });
-}
-const mine = JSON.parse(api([REPO + '/releases?per_page=20'])).filter((x) => x.tag_name === tag);
-const main = mine.find((x) => x.assets.some((a) => a.name === 'latest.yml'));
-if (!main) {
-  console.error(`\n${tag} için latest.yml yüklenmemiş; GitHub'daki release'i elle kontrol et.`);
+// electron-builder's own upload sends its files side by side and each one may try to create the release: v1.1.0 ended
+// up as two releases, v1.4.0 without its installer. So the files go up here one after the other, into a draft that
+// nobody sees, and the release is published only when everything is in it (latest.yml is what the updater reads).
+const dist = path.join(__dirname, '..', 'dist');
+const exe = `Control-Deck-Kurulum-${pkg.version}.exe`;
+const info = fs.readFileSync(path.join(dist, 'latest.yml'), 'utf8');
+const hash = crypto.createHash('sha512').update(fs.readFileSync(path.join(dist, exe))).digest('base64');
+if (!info.includes(`version: ${pkg.version}\n`) || !info.includes(hash)) {
+  console.error('dist/latest.yml bu kurulum dosyasına ait değil; yayımlanmadı.');
   process.exit(1);
 }
-for (const extra of mine.filter((x) => x.id !== main.id)) {
-  for (const a of extra.assets) {
-    if (main.assets.some((m) => m.name === a.name)) continue;
-    const file = path.join(__dirname, '..', 'dist', a.name);
-    api(['--method', 'POST', '-H', 'Content-Type: application/octet-stream', '--input', file,
-      `https://uploads.github.com/${REPO}/releases/${main.id}/assets?name=${encodeURIComponent(a.name)}`]);
-  }
-  api(['--method', 'DELETE', `${REPO}/releases/${extra.id}`]);
-  console.log(`Aynı etiketle açılan fazladan release birleştirildi (${extra.id})`);
+const env = Object.assign({}, process.env, { GH_TOKEN: token });
+const show = (args) => execFileSync('gh', args, { env, stdio: 'inherit' });
+if (!started) show(['release', 'create', tag, '--repo', SLUG, '--draft', '--verify-tag', '--title', pkg.version, '--notes', '']);
+for (const name of [exe, exe + '.blockmap', 'latest.yml']) {
+  console.log('Yükleniyor: ' + name);
+  show(['release', 'upload', tag, path.join(dist, name), '--repo', SLUG, '--clobber']);
 }
-api(['--method', 'PATCH', `${REPO}/releases/${main.id}`, '-f', 'make_latest=true']);
-console.log(`\n${tag} yayımlandı: https://github.com/Cio-Bey-22/Control-Deck/releases/tag/${tag}`);
+show(['release', 'edit', tag, '--repo', SLUG, '--draft=false', '--latest']);
+console.log(`\n${tag} yayımlandı: https://github.com/${SLUG}/releases/tag/${tag}`);

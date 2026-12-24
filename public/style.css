@@ -12,6 +12,10 @@ html, body {
 }
 body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; touch-action: manipulation; }
 
+/* behind everything: the wallpaper (a darker layer over it keeps the buttons readable), the cover's colour */
+#wall, #tint { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+#tint { opacity: 0; -webkit-transition: opacity .8s; transition: opacity .8s; }
+
 #app { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
 
 /* ---- top bar ---- */
@@ -37,9 +41,19 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; touch-action: mani
   display: grid; grid-gap: 12px; gap: 12px;
   padding: 2px 16px 14px;
 }
-#grid.swap { -webkit-animation: swap .18s ease-out; animation: swap .18s ease-out; }
-@-webkit-keyframes swap { from { opacity: .3; } to { opacity: 1; } }
-@keyframes swap { from { opacity: .3; } to { opacity: 1; } }
+/* changing pages: how it looks is chosen in the app */
+#grid.swap { -webkit-animation: an-zoom .18s ease-out; animation: an-zoom .18s ease-out; }
+#grid.an-fade { -webkit-animation-name: an-fade; animation-name: an-fade; }
+#grid.an-slide { -webkit-animation: an-right .22s ease-out; animation: an-right .22s ease-out; }
+#grid.an-slide.left { -webkit-animation-name: an-left; animation-name: an-left; }
+@-webkit-keyframes an-fade { from { opacity: .1; } to { opacity: 1; } }
+@keyframes an-fade { from { opacity: .1; } to { opacity: 1; } }
+@-webkit-keyframes an-zoom { from { opacity: .3; -webkit-transform: scale(.97); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes an-zoom { from { opacity: .3; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@-webkit-keyframes an-right { from { opacity: .2; -webkit-transform: translateX(22%); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes an-right { from { opacity: .2; transform: translateX(22%); } to { opacity: 1; transform: none; } }
+@-webkit-keyframes an-left { from { opacity: .2; -webkit-transform: translateX(-22%); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes an-left { from { opacity: .2; transform: translateX(-22%); } to { opacity: 1; transform: none; } }
 
 .key {
   position: relative; min-width: 0; min-height: 0; overflow: hidden;
@@ -127,6 +141,12 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; touch-action: mani
   background: rgba(255, 255, 255, .07); color: #9aa3b2; font-size: 15px; font-weight: 600; cursor: pointer;
 }
 #tabs .tab.active { background: rgba(255, 255, 255, .22); color: #fff; }
+
+/* a light background: the page name, the clock and the tabs get dark writing */
+.lightbg #title, .lightbg #clock, .lightbg .full { color: #3a4152; }
+.lightbg .full, .lightbg .back { background: rgba(0, 0, 0, .1); } .lightbg .back { color: #15171c; }
+.lightbg #tabs .tab { background: rgba(0, 0, 0, .08); color: #4a5162; }
+.lightbg #tabs .tab.active { background: rgba(0, 0, 0, .2); color: #15171c; }
 
 /* ---- toast ---- */
 #toast {
@@ -217,3 +237,60 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; touch-action: mani
 #rest-clock { font-size: 26vmin; font-weight: 200; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 #rest-date { margin-top: 2.5vmin; font-size: 4.4vmin; font-weight: 500; opacity: .8; }
 #rest-note { position: absolute; left: 0; right: 0; bottom: 6vmin; padding: 0 20px; text-align: center; font-size: 3.4vmin; color: #9aa3b2; }
+
+/* ---- all pages at once ---- */
+#over { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(10, 12, 16, .97); cursor: pointer; }
+#over-list { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px; text-align: center; }
+.ov { display: inline-block; vertical-align: top; width: 30%; min-width: 150px; margin: 10px; padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, .06); }
+.ov.on { background: rgba(255, 255, 255, .16); box-shadow: 0 0 0 2px #3dd68c; }
+.ov b { display: block; margin-top: 8px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-grid { display: grid; grid-gap: 4px; gap: 4px; height: 128px; }
+.ov-grid i { border-radius: 5px; font-style: normal; font-size: 15px; line-height: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; background-size: contain; background-position: center; background-repeat: no-repeat; }
+
+/* ---- typing: the box sits at the top, the on-screen keyboard takes the bottom ---- */
+#ask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 45; background: rgba(10, 12, 16, .8); }
+.ask-card { max-width: 640px; margin: 14px auto 0; padding: 14px; border-radius: 16px; background: #1b1f28; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+#ask-title { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+#ask-text {
+  display: block; width: 100%; height: 120px; padding: 10px 12px; border: 1px solid #3a4152; border-radius: 10px; background: #10131a; color: #fff;
+  font: inherit; font-size: 17px; line-height: 1.35; resize: none; outline: none; -webkit-appearance: none; -webkit-user-select: text; user-select: text;
+}
+#ask-text:focus { border-color: #5b8def; }
+.ask-row { display: flex; margin-top: 12px; }
+.ask-row span { flex: 1 1 0; margin-left: 10px; padding: 12px 6px; border-radius: 10px; background: rgba(255, 255, 255, .1); font-size: 16px; font-weight: 600; text-align: center; cursor: pointer; }
+.ask-row span:first-child { margin-left: 0; }
+#ask-ok { background: #2b6cb0; }
+#ask-alt { background: #1f7a4d; }
+
+/* ---- white light ---- */
+#light { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 55; background: #fff; cursor: pointer; }
+
+/* ---- a timer is up, a script sent something: above everything, the night screen too ---- */
+#alerts { position: fixed; top: 12px; left: 50%; width: 92%; max-width: 520px; z-index: 60; -webkit-transform: translateX(-50%); transform: translateX(-50%); }
+.al {
+  display: flex; align-items: center; margin-bottom: 8px; padding: 12px 16px; border-radius: 14px; border-left: 5px solid #5b8def;
+  background: rgba(30, 34, 44, .98); color: #fff; box-shadow: 0 10px 34px rgba(0, 0, 0, .55); cursor: pointer;
+  -webkit-animation: al-in .25s ease-out; animation: al-in .25s ease-out;
+}
+@-webkit-keyframes al-in { from { opacity: 0; -webkit-transform: translateY(-20px); } }
+@keyframes al-in { from { opacity: 0; transform: translateY(-20px); } }
+.al i { flex: none; margin-right: 12px; font-size: 26px; font-style: normal; }
+.al b, .al span { display: block; font-size: 16px; line-height: 1.3; word-wrap: break-word; }
+.al div { min-width: 0; }
+.al span { font-size: 14px; opacity: .8; white-space: pre-line; }
+.al.ring { background: #a3262b; border-left-color: #fff; }
+
+@media (max-height: 500px), (max-width: 500px) {
+  .ov { width: 44%; min-width: 130px; margin: 5px; padding: 8px; }
+  .ov-grid { height: 92px; }
+  #ask-text { height: 76px; }
+  .ask-card { margin-top: 8px; padding: 10px; }
+}
+
+/* icons on a rounded square, like apps on a phone */
+#grid.ibox .key:not(.cover):not(.widget) .ico {
+  display: flex; align-items: center; justify-content: center; border-radius: 24%; background: rgba(255, 255, 255, .17);
+  width: calc(var(--img, 56px) * 1.12 * var(--is)); height: calc(var(--img, 56px) * 1.12 * var(--is)); font-size: calc(var(--ico, 40px) * .92 * var(--is));
+}
+#grid.ibox .key.light:not(.cover):not(.widget) .ico { background: rgba(0, 0, 0, .1); }
+#grid.ibox .key:not(.cover):not(.widget) .ico img { width: 72%; height: 72%; }

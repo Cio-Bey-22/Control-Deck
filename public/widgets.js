@@ -202,6 +202,14 @@
   function setClock(pcNow) { if (pcNow > 0) clockOff = pcNow - new Date().getTime(); }
   function pcNow() { return new Date().getTime() + clockOff; }
 
+  /** The settings of a rich tile. The server fills in what was left out; in the editor's preview the tile's "usual" does. */
+  function optOf(b) {
+    var out = {}, k, usual = EXT[b.widget].usual || {}, o = b.opt || {};
+    for (k in usual) out[k] = usual[k];
+    for (k in o) if (o[k] !== undefined) out[k] = o[k];
+    return out;
+  }
+
   /** Adds a kind of tile: see tiles.js. */
   function register(group, type, def) {
     EXT[type] = def;
@@ -593,7 +601,7 @@
       var x = div('wdg ext wdg-' + b.widget + (def.ctl ? ' ctl' : ''));
       x.deckButton = b;
       x.tk = tk || b.tk || '';
-      def.create(x, b, b.opt || {});
+      def.create(x, b, optOf(b));
       draw(x);
       return x;
     }
@@ -686,7 +694,7 @@
     var type = b.widget;
     if (EXT[type]) {
       var d0 = tileData[w.tk];
-      EXT[type].draw(w, b, d0 === undefined ? null : d0, b.opt || {});
+      EXT[type].draw(w, b, d0 === undefined ? null : d0, optOf(b));
       return;
     }
     if (type === 'media') { drawMedia(w, b); return; }
@@ -851,6 +859,47 @@
   /** "Pazartesi, 21 Aralık" */
   function dateText(d) { return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
 
+  // ---------- the look of the whole panel: the same on the tablet and in the app's preview ----------
+
+  var FONTS = {
+    serif: 'ui-serif, Palatino, Cambria, "Noto Serif", "Times New Roman", serif', // not Georgia: its numbers jump up and down
+    round: '"SF Pro Rounded", ui-rounded, "Varela Round", Nunito, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif',
+    mono: 'Menlo, Consolas, "Roboto Mono", monospace',
+    narrow: '"Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Segoe UI Semibold", sans-serif'
+  };
+
+  var look = {
+    font: function (st) { return FONTS[st.font] || ''; },
+
+    /** '#232733' at 60 % -> 'rgba(35, 39, 51, .6)'; other ways to write a colour stay as they are. */
+    glass: function (color, st) {
+      var g = typeof st.glass === 'number' ? st.glass : 100;
+      var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color || '#232733');
+      if (g >= 100 || !m) return color || '';
+      var h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+      return 'rgba(' + parseInt(h.substr(0, 2), 16) + ', ' + parseInt(h.substr(2, 2), 16) + ', ' + parseInt(h.substr(4, 2), 16) + ', ' + g / 100 + ')';
+    },
+
+    /** Fills el (behind the buttons) with the wallpaper; empties it when there is none. */
+    wall: function (el, st) {
+      var key = [st.wallpaper, st.wallDim, st.wallBlur].join('|');
+      if (el.wallKey === key) return;
+      el.wallKey = key;
+      el.innerHTML = '';
+      el.style.display = st.wallpaper ? '' : 'none';
+      if (!st.wallpaper) return;
+      var pic = div('wall-pic', el);
+      pic.style.backgroundImage = 'url("/icons/' + st.wallpaper.split('/').map(encodeURIComponent).join('/') + '")';
+      if (st.wallBlur) {
+        // a blurred picture is see-through at its edges: let them stick out of the screen
+        var out = -2 * st.wallBlur + 'px';
+        pic.style.top = pic.style.left = pic.style.right = pic.style.bottom = out;
+        pic.style.webkitFilter = pic.style.filter = 'blur(' + st.wallBlur + 'px)';
+      }
+      div('wall-dim', el).style.opacity = String((typeof st.wallDim === 'number' ? st.wallDim : 45) / 100);
+    }
+  };
+
   window.DeckWidgets = {
     TYPES: TYPES, ORDER: ORDER, AUDIO: AUDIO,
     spanOf: spanOf, layout: layout, hasBig: hasBig, transpose: transpose, place: place,
@@ -859,11 +908,14 @@
     showSlider: showSlider, holdSlider: holdSlider, dateText: dateText,
     CTL: CTL, EXT: EXT, GROUPS: GROUPS, register: register, setTile: setTile, setTiles: setTiles, refreshTile: refreshTile,
     setClock: setClock,
+    dataOf: function (w) { return tileData[w.tk]; },
+    look: look,
     // for tiles.js
     ui: {
       live: live, div: div, head: head, ctl: ctl, slider: slider, feed: feed, setText: setText, syncRows: syncRows, muteGlyph: muteGlyph,
       two: two, mmss: mmss, pcNow: pcNow, artUrl: artUrl, spanOf: spanOf, titleOf: titleOf, squeeze: squeeze,
-      coverUrl: function (k) { return coverBase + 'k=' + k; }, DAYS: DAYS, MONTHS: MONTHS
+      coverUrl: function (k) { return coverBase + 'k=' + k; },
+      photoUrl: function (tk, n) { return coverBase.replace('/cover?', '/photo?') + 'k=' + encodeURIComponent(tk) + '&n=' + n; }, DAYS: DAYS, MONTHS: MONTHS
     }
   };
 })();

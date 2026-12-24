@@ -109,6 +109,34 @@ public static class DeckInput {
         if (list.Count > 0) Send(list.ToArray());
     }
 
+    // The mouse, for the trackpad on the tablet: dx/dy in pixels, the wheel in notches of 120
+    static INPUT Mouse(uint flags, int dx, int dy, int data) {
+        INPUT i = new INPUT();
+        i.type = 0;
+        i.u.mi.dx = dx;
+        i.u.mi.dy = dy;
+        i.u.mi.mouseData = unchecked((uint)data);
+        i.u.mi.dwFlags = flags;
+        return i;
+    }
+    public static void MouseDo(string what, int x, int y) {
+        switch (what) {
+            case "move": Send(new INPUT[] { Mouse(0x0001, x, y, 0) }); break;
+            case "scroll":
+                List<INPUT> l = new List<INPUT>();
+                if (y != 0) l.Add(Mouse(0x0800, 0, 0, y));
+                if (x != 0) l.Add(Mouse(0x1000, 0, 0, x));
+                if (l.Count > 0) Send(l.ToArray());
+                break;
+            case "click": Send(new INPUT[] { Mouse(0x0002, 0, 0, 0), Mouse(0x0004, 0, 0, 0) }); break;
+            case "rclick": Send(new INPUT[] { Mouse(0x0008, 0, 0, 0), Mouse(0x0010, 0, 0, 0) }); break;
+            case "mclick": Send(new INPUT[] { Mouse(0x0020, 0, 0, 0), Mouse(0x0040, 0, 0, 0) }); break;
+            case "down": Send(new INPUT[] { Mouse(0x0002, 0, 0, 0) }); break;
+            case "up": Send(new INPUT[] { Mouse(0x0004, 0, 0, 0) }); break;
+            default: throw new ArgumentException("unknown mouse command: " + what);
+        }
+    }
+
     // Lets the window of an app we start come to the front instead of flashing in the taskbar.
     [DllImport("user32.dll")]
     static extern bool AllowSetForegroundWindow(int dwProcessId);
@@ -821,6 +849,158 @@ public static class DeckWatch {
         return b.Append(']').ToString();
     }
 
+    // ---- clipboard (text only) ----
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterClipboardFormat(string name);
+    [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint format);
+    [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr owner);
+    [DllImport("user32.dll")] static extern bool CloseClipboard();
+    [DllImport("user32.dll")] static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint format);
+    [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint format, IntPtr mem);
+    [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr mem);
+    [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr mem);
+    [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+    [DllImport("kernel32.dll")] static extern UIntPtr GlobalSize(IntPtr mem);
+
+    static bool Open() {
+        for (int i = 0; i < 8; i++) { if (OpenClipboard(IntPtr.Zero)) return true; System.Threading.Thread.Sleep(15); }
+        return false;
+    }
+
+    // Password managers mark what they copy as "not for clipboard history"; such text is never read here.
+    static bool Private() {
+        if (IsClipboardFormatAvailable(RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"))) return true;
+        if (IsClipboardFormatAvailable(RegisterClipboardFormat("Clipboard Viewer Ignore"))) return true;
+        uint f = RegisterClipboardFormat("CanIncludeInClipboardHistory");
+        if (!IsClipboardFormatAvailable(f)) return false;
+        IntPtr h = GetClipboardData(f);
+        IntPtr p = h == IntPtr.Zero ? IntPtr.Zero : GlobalLock(h);
+        if (p == IntPtr.Zero) return true;
+        try { return Marshal.ReadInt32(p) == 0; } finally { GlobalUnlock(h); }
+    }
+
+    /** { seq, text }: text only when the clipboard changed since "known", holds text and is not marked private. */
+    public static string Clip(uint known) {
+        uint seq = GetClipboardSequenceNumber();
+        if (seq == known || !IsClipboardFormatAvailable(13)) return "{\"seq\":" + seq + "}";
+        string s = "";
+        if (!Open()) return "{\"seq\":" + known + "}"; // in use: the next look
+        try {
+            if (!Private()) {
+                IntPtr h = GetClipboardData(13);
+                IntPtr p = h == IntPtr.Zero ? IntPtr.Zero : GlobalLock(h);
+                if (p != IntPtr.Zero) {
+                    try { if ((long)GlobalSize(h).ToUInt64() <= 200000) s = Marshal.PtrToStringUni(p); } finally { GlobalUnlock(h); }
+                }
+            }
+        } finally { CloseClipboard(); }
+        return "{\"seq\":" + seq + ",\"text\":" + Q(s) + "}";
+    }
+
+    public static string SetClip(string s) {
+        if (!Open()) throw new InvalidOperationException("clip-busy");
+        try {
+            EmptyClipboard();
+            byte[] b = Encoding.Unicode.GetBytes(s + "\0");
+            IntPtr h = GlobalAlloc(0x0042, new UIntPtr((uint)b.Length));
+            IntPtr p = GlobalLock(h);
+            Marshal.Copy(b, 0, p, b.Length);
+            GlobalUnlock(h);
+            SetClipboardData(13, h);
+        } finally { CloseClipboard(); }
+        return "{\"seq\":" + GetClipboardSequenceNumber() + "}";
+    }
+
+    // ---- programs: how much of the processor and the memory they use ----
+    static Dictionary<int, double> lastCpu = new Dictionary<int, double>();
+    static DateTime lastAt = DateTime.MinValue;
+
+    class Prog { public string Name; public int N; public double Cpu; public long Mem; }
+
+    /** [{ name, n: how many processes, cpu: percent, mem: MB }] grouped by name, only this user's session. */
+    public static string Procs() {
+        int session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+        DateTime now = DateTime.UtcNow;
+        double span = (now - lastAt).TotalMilliseconds * Environment.ProcessorCount;
+        Dictionary<int, double> cpu = new Dictionary<int, double>();
+        Dictionary<string, Prog> all = new Dictionary<string, Prog>(StringComparer.OrdinalIgnoreCase);
+        foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcesses()) {
+            using (p) {
+                try {
+                    if (p.SessionId != session) continue;
+                    Prog g;
+                    if (!all.TryGetValue(p.ProcessName, out g)) { g = new Prog(); g.Name = p.ProcessName; all[p.ProcessName] = g; }
+                    g.N++;
+                    g.Mem += p.WorkingSet64;
+                    double t = p.TotalProcessorTime.TotalMilliseconds, before;
+                    cpu[p.Id] = t;
+                    if (lastCpu.TryGetValue(p.Id, out before) && t >= before) g.Cpu += t - before;
+                } catch (Exception) { } // ended meanwhile, or runs as administrator
+            }
+        }
+        lastCpu = cpu;
+        lastAt = now;
+        StringBuilder b = new StringBuilder("[");
+        foreach (Prog g in all.Values) {
+            if (b.Length > 1) b.Append(',');
+            double pct = span > 0 ? Math.Min(100, 100 * g.Cpu / span) : 0;
+            b.Append("{\"name\":" + Q(g.Name) + ",\"n\":" + g.N + ",\"cpu\":" + pct.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ",\"mem\":" + (g.Mem / 1048576) + "}");
+        }
+        return b.Append(']').ToString();
+    }
+
+    /** Ends every process of that name in this session; how many were ended. */
+    public static int Kill(string name) {
+        int session = System.Diagnostics.Process.GetCurrentProcess().SessionId, n = 0;
+        foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcessesByName(name)) {
+            using (p) { try { if (p.SessionId == session) { p.Kill(); n++; } } catch (Exception) { } }
+        }
+        return n;
+    }
+
+    // ---- monitor brightness (DDC/CI) ----
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct PHYSICAL_MONITOR { public IntPtr Handle; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Description; }
+    delegate bool MonProc(IntPtr mon, IntPtr hdc, ref RECT r, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonProc cb, IntPtr data);
+    [DllImport("dxva2.dll")] static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr mon, out uint n);
+    [DllImport("dxva2.dll", CharSet = CharSet.Unicode)] static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr mon, uint n, [Out] PHYSICAL_MONITOR[] list);
+    [DllImport("dxva2.dll")] static extern bool DestroyPhysicalMonitors(uint n, PHYSICAL_MONITOR[] list);
+    [DllImport("dxva2.dll")] static extern bool GetMonitorBrightness(IntPtr h, out uint min, out uint cur, out uint max);
+    [DllImport("dxva2.dll")] static extern bool SetMonitorBrightness(IntPtr h, uint v);
+
+    /** set == "": [{ id: "ddc:<n>", name, v: percent }]; otherwise that monitor's brightness is set. */
+    public static string Bright(string set, int value) {
+        List<IntPtr> mons = new List<IntPtr>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate (IntPtr m, IntPtr h, ref RECT r, IntPtr d) { mons.Add(m); return true; }, IntPtr.Zero);
+        StringBuilder b = new StringBuilder("[");
+        int no = 0;
+        bool done = false;
+        foreach (IntPtr m in mons) {
+            uint n;
+            if (!GetNumberOfPhysicalMonitorsFromHMONITOR(m, out n) || n == 0) continue;
+            PHYSICAL_MONITOR[] list = new PHYSICAL_MONITOR[n];
+            if (!GetPhysicalMonitorsFromHMONITOR(m, n, list)) continue;
+            try {
+                foreach (PHYSICAL_MONITOR p in list) {
+                    string id = "ddc:" + (no++);
+                    if (set != "" && set != id) continue;
+                    uint min = 0, cur = 0, max = 0;
+                    bool ok = false;
+                    for (int i = 0; i < 3 && !ok; i++) { ok = GetMonitorBrightness(p.Handle, out min, out cur, out max); if (!ok) System.Threading.Thread.Sleep(40); }
+                    if (!ok || max <= min) continue;
+                    if (set != "") { done = SetMonitorBrightness(p.Handle, min + (uint)Math.Round((max - min) * value / 100.0)); continue; }
+                    if (b.Length > 1) b.Append(',');
+                    b.Append("{\"id\":" + Q(id) + ",\"name\":" + Q(p.Description) + ",\"v\":" + (100 * (cur - min) / (max - min)) + "}");
+                }
+            } finally { DestroyPhysicalMonitors(n, list); }
+        }
+        if (set != "" && !done) throw new InvalidOperationException("no-bright");
+        return b.Append(']').ToString();
+    }
+
     /** { mic: [programs using a microphone now], cam: [programs using a camera now] } */
     public static string InUse() { return "{\"mic\":" + Using("microphone") + ",\"cam\":" + Using("webcam") + "}"; }
 }
@@ -916,6 +1096,50 @@ function Set-Media([string]$what, [string]$want, [double]$value) {
     if (-not (Wait-WinRt $op ([bool]))) { throw 'media-refused' }
 }
 
+# A laptop's own screen answers through WMI, monitors on a cable through DDC/CI.
+function Set-Bright([string]$what, [string]$id, [int]$value) {
+    if ($what -eq 'set' -and $id -eq 'wmi') {
+        $m = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Select-Object -First 1
+        $null = Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]0; Brightness = [byte]$value }
+        return ''
+    }
+    if ($what -eq 'set') { $null = [DeckWatch]::Bright($id, $value); return '' }
+    $list = [DeckWatch]::Bright('', 0)
+    try {
+        $w = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1
+        if ($w) {
+            $one = '{"id":"wmi","name":"","v":' + [int]$w.CurrentBrightness + '}'
+            $list = if ($list -eq '[]') { "[$one]" } else { "[$one," + $list.Substring(1) }
+        }
+    } catch { }
+    if ($list -eq '[]') { throw 'no-bright' }
+    return $list
+}
+
+# A photo made small enough for the tablet and turned the right way up (EXIF), saved as JPEG.
+function Save-Photo([string]$from, [string]$to, [int]$max) {
+    Add-Type -AssemblyName System.Drawing
+    $img = [System.Drawing.Image]::FromFile($from)
+    try {
+        if ($img.PropertyIdList -contains 274) {
+            $turn = switch ([int]$img.GetPropertyItem(274).Value[0]) { 3 { 'Rotate180FlipNone' } 6 { 'Rotate90FlipNone' } 8 { 'Rotate270FlipNone' } default { '' } }
+            if ($turn) { $img.RotateFlip([System.Drawing.RotateFlipType]$turn) }
+        }
+        $k = [Math]::Min(1, $max / [Math]::Max($img.Width, $img.Height))
+        $bmp = New-Object System.Drawing.Bitmap ([Math]::Max(1, [int]($img.Width * $k))), ([Math]::Max(1, [int]($img.Height * $k)))
+        try {
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.InterpolationMode = 'HighQualityBicubic'
+            $g.DrawImage($img, 0, 0, $bmp.Width, $bmp.Height)
+            $g.Dispose()
+            $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+            $q = New-Object System.Drawing.Imaging.EncoderParameters 1
+            $q.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]82)
+            $bmp.Save($to, $enc, $q)
+        } finally { $bmp.Dispose() }
+    } finally { $img.Dispose() }
+}
+
 function Send-Reply([string]$id, [string]$status, [string]$message) {
     $line = "$id $status"
     if ($message) { $line += ' ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message)) }
@@ -975,12 +1199,29 @@ while ($true) {
                     default { throw "unknown audio command: $($m.op)" }
                 }
             }
+            'mouse' { [DeckInput]::MouseDo([string]$m.op, [int]$m.x, [int]$m.y) }
+            'photo' { Save-Photo ([string]$m.from) ([string]$m.to) ([int]$m.max) }
             'power' { [DeckPower]::Run([string]$m.op) }
             'nowplaying' { $out = Get-NowPlaying ([string]$m.known) ([string]$m.want) }
             'mediactl' { Set-Media ([string]$m.op) ([string]$m.want) ([double]$m.value) }
             'watch' {
                 if (-not ('DeckWatch' -as [type])) { Add-Type -TypeDefinition $watchSource }
-                $out = switch ([string]$m.op) { 'inuse' { [DeckWatch]::InUse() } 'windows' { [DeckWatch]::Windows() } default { [DeckWatch]::Front() } }
+                $out = switch ([string]$m.op) {
+                    'inuse' { [DeckWatch]::InUse() }
+                    'windows' { [DeckWatch]::Windows() }
+                    'clip' { [DeckWatch]::Clip([uint32]$m.known) }
+                    'procs' { [DeckWatch]::Procs() }
+                    'kill' { [string][DeckWatch]::Kill([string]$m.name) }
+                    default { [DeckWatch]::Front() }
+                }
+            }
+            'setclip' {
+                if (-not ('DeckWatch' -as [type])) { Add-Type -TypeDefinition $watchSource }
+                $out = [DeckWatch]::SetClip([string]$m.text)
+            }
+            'bright' {
+                if (-not ('DeckWatch' -as [type])) { Add-Type -TypeDefinition $watchSource }
+                $out = Set-Bright ([string]$m.op) ([string]$m.id) ([int]$m.value)
             }
             'ping' { }
             default { throw "unknown command: $($m.cmd)" }
