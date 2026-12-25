@@ -71,7 +71,7 @@ Object.assign(TILE_FIELDS, {
         o.app ? h('span', { class: 'app-chip', text: '🪟 ' + o.app }) : h('span', { class: 'hint', text: 'Seçilmedi' }),
         h('button', { id: 'pick-window', text: o.app ? 'Değiştir' : '🪟 Açık programlardan seç', onclick: pick })), hint('Program bilgisayarda açık olmalı; kapanıp açılınca kutucuk onu kendisi bulur. Birkaç penceresi varsa en son kullandığın gösterilir.')),
       check('📲 İkinci ekran gibi: pencere sadece tablette dursun', o.away === true, (v) => set('away', v || undefined)),
-      hint('Sayfaya geçince pencere monitörden çekilip tabletin boyuna gelir, monitörün boş kalır. Sayfadan çıktıktan 1 dakika sonra ya da "Bilgisayara geri ver" deyince eski yerine döner.'),
+      hint('Sayfaya geçince pencere monitörden çekilip tabletin boyuna gelir, monitörün boş kalır. Sayfadan çıktıktan 1 dakika sonra ya da "Bilgisayara geri ver" deyince eski yerine döner. Kapalıyken pencere monitörde kalır; üstünü başka bir pencere kapatırsa görüntü donabilir, dokunuşlar işlemeyebilir.'),
       check('👆 Dokunarak kullan', !!o.touch, (v) => set('touch', v ? 'bg' : undefined)));
       if (o.touch) {
         body.append(h('div', { class: 'sub-opts' },

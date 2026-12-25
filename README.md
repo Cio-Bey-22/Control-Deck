@@ -150,6 +150,7 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **📲 İkinci ekran (tek program):** aynı kutucukta **Tek program** seçilirse yalnız o programın penceresi görünür (Discord, tarayıcı, Spotify…).
   **Sadece tablette dursun** açıksa sayfaya geçince pencere monitörden çekilir ve tabletin boyuna gelir; sayfadan çıktıktan bir dakika sonra, sağ kenardaki
   **Bilgisayara geri ver** ile ya da Control Deck kapanınca eski yerine döner. Dokun: tıkla, sürükle: kaydır, uzun bas: sağ tık, **⌨️ Yaz**: dokunduğun alana yazı.
+  Kapalıysa pencere monitörde kalır; o zaman üstünü başka bir pencere kapatınca görüntü donabilir ve dokunuşlar işlemeyebilir.
   Programın ayrı pencere olarak açtığı menüler (tarayıcının sağ tık menüsü, açılır listeler) tablette görünmez. Yönetici olarak çalışan programlar ve oyunlar uygun değil.
   Masaüstünü gerçekten genişleten ikinci bir monitör (sanal ekran sürücüsü ya da HDMI "dummy" fişi) varsa **Bütün ekran → Hangi ekran?** ile o da tablette görünür.
 - **🔋 Cihaz pilleri:** dizüstü, Bluetooth cihazlar, Xbox kolu; Logitech cihazları için G HUB açık olmalı. Pilini Windows'a bildirmeyen cihazlar görünmez.
