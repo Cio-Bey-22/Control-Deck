@@ -6,6 +6,8 @@
 
   var TOKEN_KEY = 'control-deck-token';
   var PANEL_KEY = 'control-deck-panel'; // night screen and idle settings, for the clock while the PC is away
+  var DEV_KEY = 'control-deck-device';
+  var STACK_PX = 45;   // up or down on a stack: its next tile
   var HOLD_MS = 800;   // hold time for buttons with "confirm": true
   var LONG_MS = 500;   // a hold this long runs a button's "long press" action
   var MOVE_PX = 14;    // a touch that moves further is a swipe, not a press
@@ -49,6 +51,15 @@
     try { if (v) window.localStorage.setItem(k, v); else window.localStorage.removeItem(k); } catch (e) { /* private mode */ }
   }
 
+  // this device's own number, so that a page can be meant for it alone (Ayarlar → Cihazlar gives it a name)
+  var DEV = storeGet(DEV_KEY) || '';
+  if (!/^[a-z0-9]{12}$/.test(DEV)) {
+    DEV = '';
+    while (DEV.length < 12) DEV += Math.floor(Math.random() * 36).toString(36);
+    storeSet(DEV_KEY, DEV);
+    if (storeGet(DEV_KEY) !== DEV) DEV = ''; // nothing can be kept here (private mode): no number then
+  }
+
   // ---------- server ----------
 
   function api(method, url, body, ms) {
@@ -74,7 +85,7 @@
 
   function loadConfig() {
     clearTimeout(state.retryTimer);
-    return api('GET', '/api/config').then(function (r) {
+    return api('GET', '/api/config?panel=2').then(function (r) {
       if (r.status === 401) { showLogin(r.pinLength); return; }
       if (r.status !== 200 || !r.pages) {
         showNotice(r.error || 'Butonlar yüklenemedi');
@@ -115,7 +126,7 @@
   function connectEvents() {
     if (state.es && state.es.readyState !== 2) return; // already open or connecting
     if (state.es) state.es.close();
-    var es = new EventSource('/api/events' + (state.token ? '?t=' + encodeURIComponent(state.token) : ''));
+    var es = new EventSource('/api/events?dev=' + DEV + (state.token ? '&t=' + encodeURIComponent(state.token) : ''));
     state.es = es;
     es.onopen = function () {
       state.lastEvent = Date.now();
@@ -198,6 +209,14 @@
     es.addEventListener('meter', function (ev) {
       try { DeckWidgets.setLive('meter', JSON.parse(ev.data)); } catch (e) { return; }
       DeckWidgets.refreshKind(grid, 'meter');
+    });
+    // how loud every program and speaker is right now, and the bars of the spectrum tile
+    es.addEventListener('levels', function (ev) {
+      try { DeckWidgets.setLive('levels', JSON.parse(ev.data)); } catch (e) { return; }
+      DeckWidgets.refreshKind(grid, 'levels');
+    });
+    es.addEventListener('spec', function (ev) {
+      try { DeckWidgets.spec(grid, JSON.parse(ev.data)); } catch (e) { /* the next one comes at once */ }
     });
     // a two-state button changed state (pressed here or on another device)
     es.addEventListener('state', function (ev) {
@@ -438,13 +457,15 @@
   /** Info tiles that need system info (or, with live, the ones for what's playing and the voice channel). */
   function hasWidgets(cfg, live) {
     function isLive(w) { return !!LIVE_TILES[w] || !!DeckWidgets.EXT[w]; }
-    for (var p = 0; p < cfg.pages.length; p++) {
-      var list = cfg.pages[p].buttons;
+    function any(list) {
       for (var i = 0; i < list.length; i++) {
         var w = list[i] && list[i].widget;
         if (w && w !== 'clock' && isLive(w) === !!live) return true;
+        if (list[i] && list[i].items && any(list[i].items)) return true; // inside a stack
       }
+      return false;
     }
+    for (var p = 0; p < cfg.pages.length; p++) if (any(cfg.pages[p].buttons)) return true;
     return false;
   }
 
@@ -500,11 +521,14 @@
   function visiblePages() {
     var out = [];
     var pages = state.config.pages;
-    for (var i = 0; i < pages.length; i++) if (!pages[i].hidden && (!pages[i].on || pages[i].on === deviceKind())) out.push(i);
+    for (var i = 0; i < pages.length; i++) if (!pages[i].hidden && forMe(pages[i])) out.push(i);
     // nothing for this device: better every page than none
     if (!out.length) for (var k = 0; k < pages.length; k++) if (!pages[k].hidden) out.push(k);
     return out;
   }
+
+  /** Is this page for every device, for this kind of device, or for this very one? */
+  function forMe(page) { return !page.on || page.on === deviceKind() || (!!DEV && page.on === 'd:' + DEV); }
 
   /** 'phone' or 'tablet' (anything bigger too), by the short side of the screen. */
   function deviceKind() { return Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet'; }
@@ -614,7 +638,21 @@
 
   function buttonOf(el) {
     var page = currentPage();
-    return el && page ? page.buttons[Number(el.getAttribute('data-i'))] : null;
+    var b = el && page ? page.buttons[Number(el.getAttribute('data-i'))] : null;
+    var st = b && b.items ? stackIn(el) : null;
+    return st && st.cur >= 0 ? b.items[st.cur] : b; // a stack: the tile that is on top
+  }
+
+  /** The stack in this square, if it is one. */
+  function stackIn(el) { return el ? el.querySelector('.wdg-stack') : null; }
+
+  /** The tile (.wdg) a slider or button belongs to: in a stack the one inside, not the stack. */
+  function wdgOf(node) {
+    while (node && node !== grid) {
+      if (node.deckButton) return node;
+      node = node.parentNode;
+    }
+    return null;
   }
 
   // touch and mouse both come here
@@ -646,9 +684,10 @@
 
   function beginPress(el, x, y) {
     cancelPress();
+    var stack = stackIn(el);
     var b = buttonOf(el);
     if (b && b.idle && !b.long) b = null; // an info tile without a press action
-    var p = { el: b ? el : null, x: x, y: y, moved: false, held: false, long: false, timer: null };
+    var p = { stack: stack, el: b ? el : null, x: x, y: y, moved: false, held: false, long: false, timer: null };
     state.press = p;
     if (!b) return;
     el.classList.add('down');
@@ -701,7 +740,7 @@
     release(p);
     if (state.ptt) { pttEnd(); return; }
     if (p.long) return; // the long-press action already ran
-    if (swiped(x - p.x, y - p.y)) return;
+    if (swiped(x - p.x, y - p.y, p.stack)) return;
     if (p.moved || !p.el) return;
     var b = buttonOf(p.el);
     if (!b || b.idle) return;
@@ -709,8 +748,12 @@
     trigger(p.el, b, Number(p.el.getAttribute('data-i')), false);
   }
 
-  /** A finger that went sideways far enough turns the page. */
-  function swiped(dx, dy) {
+  /** A finger that went sideways far enough turns the page; up or down on a stack shows its next tile. */
+  function swiped(dx, dy, stack) {
+    if (stack && Math.abs(dy) > STACK_PX && Math.abs(dy) > Math.abs(dx) * 1.5) {
+      DeckWidgets.EXT.stack.step(stack, dy < 0 ? 1 : -1);
+      return true;
+    }
     if (!state.config || Math.abs(dx) <= SWIPE_PX || Math.abs(dx) <= Math.abs(dy) * 1.5) return false;
     var page = currentPage();
     if (page && page.hidden) { if (dx > 0) goBack(); } // in a folder a swipe to the right goes back
@@ -730,6 +773,8 @@
     var pageIndex = state.page;
     var body = { v: cfg.v, page: pageIndex, index: index };
     if (long) body.long = true;
+    var stack = stackIn(el);
+    if (stack) body.sub = stack.cur;
     // a press may take a while (a Steam account switch restarts Steam): wait longer than for other requests
     api('POST', '/api/press', body, 45000).then(function (r) {
       el.classList.remove('busy');
@@ -798,7 +843,7 @@
     cancelPress();
     var tile = keyFrom(el || scroll);
     if (!tile) return;
-    var c = { el: el, tile: tile, kind: el ? el.getAttribute('data-ctl') : '', k: (el && el.getAttribute('data-k')) || '', x: x, y: y,
+    var c = { el: el, tile: tile, w: wdgOf(el || scroll), kind: el ? el.getAttribute('data-ctl') : '', k: (el && el.getAttribute('data-k')) || '', x: x, y: y,
       moved: false, last: 0, sent: null, value: null, timer: null,
       scroll: scroll, sideways: !!scroll && scroll.getAttribute('data-scroll') === 'x', from: 0, scrolling: false, speed: 0, at: 0, pos: 0 };
     state.ctl = c;
@@ -861,7 +906,7 @@
     }
     if (c.el) c.el.classList.remove('down');
     if (c.scrolling) { startGlide(c); return; }
-    if (c.moved) { swiped(x - c.x, y - c.y); return; }
+    if (c.moved) { swiped(x - c.x, y - c.y, stackIn(c.tile)); return; }
     if (!c.el) return;
     tick();
     // stopping a stream or a recording: only with a second tap
@@ -888,7 +933,8 @@
     var v = op === 'pos' ? Math.round(p * 10) : Math.round(p);
     c.value = v;
     DeckWidgets.showSlider(c.el, op === 'pos' ? p : v);
-    var w = c.tile.querySelector('.wdg');
+    var w = c.w;
+    if (op === 'here') { DeckWidgets.EXT[w.deckButton.widget].local(w, 'here', null, v); return; } // only on this device
     if (w) DeckWidgets.draw(w); // the number on the tile follows the finger
     clearTimeout(c.timer);
     if (op === 'pos') { if (final) sendCtl(c, op, v); return; }
@@ -909,28 +955,29 @@
   }
 
   function sendCtl(c, op, value) {
-    var w = c.tile.querySelector('.wdg');
+    var w = c.w;
+    var def = w && DeckWidgets.EXT[w.deckButton.widget];
     if (op === 'local') { // something the panel does itself: a text box, another month
-      var def = w && DeckWidgets.EXT[w.deckButton.widget];
       var to = whereIs(w);
       if (def && def.local) def.local(w, c.k, { ask: ask, send: function (o, k, v) { return sendTo(to, o, k, v); } });
       return;
     }
-    sendTo(whereIs(w), op, c.k, value);
+    sendTo(whereIs(w), op, c.k, value).then(function (r) { if (r.ok && def && def.sent) def.sent(w); });
   }
 
   /** Which tile this is, so a message to it still finds it after the buttons were edited or the page was left. */
   function whereIs(w) {
-    return { v: state.config.v, page: state.page, index: Number(keyFrom(w).getAttribute('data-i')), tk: w.tk };
+    return { v: state.config.v, page: state.page, index: Number(keyFrom(w).getAttribute('data-i')), sub: w.subNo, tk: w.tk };
   }
 
   function sendTo(to, op, key, value, again) {
-    return api('POST', '/api/control', { v: to.v, page: to.page, index: to.index, op: op, key: key, value: value }, 12000).then(function (r) {
+    return api('POST', '/api/control', { v: to.v, page: to.page, index: to.index, sub: to.sub, op: op, key: key, value: value }, 15000).then(function (r) {
       if (r.status === 401) { showLogin(); return r; }
       if (r.status === 409) { // the buttons changed meanwhile: get them, then once more if the tile is still there
         return loadConfig().then(function () {
           var page = state.config.pages[to.page];
           var b = page && page.buttons[to.index];
+          if (b && b.items && to.sub !== undefined) b = b.items[to.sub];
           if (again || !to.tk || !b || b.tk !== to.tk) return r;
           to.v = state.config.v;
           return sendTo(to, op, key, value, true);
@@ -956,8 +1003,9 @@
     ask: function (w, op, value) {
       if (!state.config || !keyFrom(w)) return Promise.resolve({ ok: false });
       var to = whereIs(w);
-      return api('POST', '/api/control', { v: to.v, page: to.page, index: to.index, op: op, key: '', value: value }, 20000);
+      return api('POST', '/api/control', { v: to.v, page: to.page, index: to.index, sub: to.sub, op: op, key: '', value: value }, 20000);
     },
+    seen: function () { return !state.rest && $('login').hidden; }, // the buttons are on the screen
     awake: function () { state.lastTouch = Date.now(); },
     tick: function () { state.lastTouch = Date.now(); unlockAudio(); tick(); },
     buzz: function () { if (navigator.vibrate) navigator.vibrate(20); }
@@ -1515,7 +1563,7 @@
     if (!(o.rotate > 0) || state.rule || idle < Math.max(10, o.rotate)) return false;
     var pages = state.config.pages;
     var list = [];
-    for (var i = 0; i < pages.length; i++) if (pages[i].rotate && (!pages[i].on || pages[i].on === deviceKind())) list.push(i);
+    for (var i = 0; i < pages.length; i++) if (pages[i].rotate && forMe(pages[i])) list.push(i);
     if (list.length < 2) return false;
     if (now - state.turned < o.rotate * 1000 || state.press || state.ctl || state.ptt) return true;
     state.trail = [];
@@ -1544,6 +1592,7 @@
       state.rest = mode;
       el.className = mode;
       el.hidden = !mode;
+      if (mode) DeckWidgets.closeBig();
     }
     if (!mode || mode === 'dim') return;
     var n = o.night || {};
@@ -1582,6 +1631,40 @@
   document.addEventListener('mousedown', activity, true);
   document.addEventListener('keydown', activity, true);
   setInterval(restTick, 1000);
+
+  // ---------- an experiment: the screen stays on ----------
+  // Old iPads know no other way: while a film with sound plays the screen does not go off. This one is black and silent,
+  // one pixel big. iOS lets it start only from a touch; "loop" would make iOS ignore it, so it jumps back by itself.
+
+  var film = null;
+  function keepAwake() {
+    var o = panelOpts();
+    var want = !!(o && o.awake) && !document.hidden && $('login').hidden;
+    if (!want) { if (film) { film.pause(); film = null; } return; }
+    if (film && !film.paused) return;
+    if (!window.DECK_AWAKE) {
+      if (!document.getElementById('awake-js')) {
+        var s = document.createElement('script');
+        s.id = 'awake-js';
+        s.src = 'awake.js';
+        document.body.appendChild(s);
+      }
+      return; // the next touch starts it
+    }
+    if (!film) {
+      film = document.createElement('video');
+      film.setAttribute('playsinline', '');
+      film.setAttribute('webkit-playsinline', '');
+      film.title = 'Control Deck';
+      film.src = window.DECK_AWAKE;
+      film.addEventListener('timeupdate', function () { if (this.currentTime > 7) this.currentTime = Math.random(); });
+    }
+    var p = film.play();
+    if (p && p['catch']) p['catch'](function () { /* not from a touch: the next one */ });
+  }
+  document.addEventListener('touchend', keepAwake, { capture: true, passive: true });
+  document.addEventListener('click', keepAwake, true);
+  setInterval(function () { if (film || (panelOpts() || {}).awake) keepAwake(); }, 20000);
 
   // ---------- clock, resize, wake-up ----------
 

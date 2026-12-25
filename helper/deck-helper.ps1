@@ -374,6 +374,29 @@ public static class DeckAudio {
         [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
     }
 
+    // not documented either: what Settings > Sound > Volume mixer uses to send one program to another device.
+    // The interface got a new id with Windows 11 (21H2); the 19 methods in front are of no use here.
+    [Guid("ab3d4648-e242-459f-b02f-541c70306324"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+    interface IAudioPolicyNew {
+        [PreserveSig] int U1(); [PreserveSig] int U2(); [PreserveSig] int U3(); [PreserveSig] int U4(); [PreserveSig] int U5(); [PreserveSig] int U6(); [PreserveSig] int U7();
+        [PreserveSig] int U8(); [PreserveSig] int U9(); [PreserveSig] int U10(); [PreserveSig] int U11(); [PreserveSig] int U12(); [PreserveSig] int U13(); [PreserveSig] int U14();
+        [PreserveSig] int U15(); [PreserveSig] int U16(); [PreserveSig] int U17(); [PreserveSig] int U18(); [PreserveSig] int U19();
+        [PreserveSig] int SetApp(uint pid, int flow, int role, IntPtr device);
+        [PreserveSig] int GetApp(uint pid, int flow, int role, out IntPtr device);
+    }
+    [Guid("2a59116d-6c4f-45e0-a74f-707e3fef9258"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+    interface IAudioPolicyOld {
+        [PreserveSig] int U1(); [PreserveSig] int U2(); [PreserveSig] int U3(); [PreserveSig] int U4(); [PreserveSig] int U5(); [PreserveSig] int U6(); [PreserveSig] int U7();
+        [PreserveSig] int U8(); [PreserveSig] int U9(); [PreserveSig] int U10(); [PreserveSig] int U11(); [PreserveSig] int U12(); [PreserveSig] int U13(); [PreserveSig] int U14();
+        [PreserveSig] int U15(); [PreserveSig] int U16(); [PreserveSig] int U17(); [PreserveSig] int U18(); [PreserveSig] int U19();
+        [PreserveSig] int SetApp(uint pid, int flow, int role, IntPtr device);
+        [PreserveSig] int GetApp(uint pid, int flow, int role, out IntPtr device);
+    }
+    [DllImport("combase.dll", CharSet = CharSet.Unicode)] static extern int WindowsCreateString(string s, int length, out IntPtr h);
+    [DllImport("combase.dll")] static extern int WindowsDeleteString(IntPtr h);
+    [DllImport("combase.dll")] static extern IntPtr WindowsGetStringRawBuffer(IntPtr h, out int length);
+    [DllImport("combase.dll")] static extern int RoGetActivationFactory(IntPtr cls, ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object factory);
+
     [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant pv);
 
     const int CLSCTX_ALL = 23;
@@ -385,7 +408,7 @@ public static class DeckAudio {
     static Dictionary<string, float> beforeMute = new Dictionary<string, float>();
     static Dictionary<int, string> titles = new Dictionary<int, string>(); // process id -> program name (slow to read)
     class Session {
-        public string App; public string Title;
+        public string App; public string Title; public int Pid; public IAudioMeterInformation Meter;
         public ISimpleAudioVolume Simple; public IChannelAudioVolume Channels;
         float[] All() {
             int n; Channels.GetChannelCount(out n);
@@ -555,6 +578,8 @@ public static class DeckAudio {
                 c.GetProcessId(out pid);
                 if (pid == 0) continue;
                 Session s = new Session();
+                s.Pid = pid;
+                s.Meter = so as IAudioMeterInformation;
                 s.Simple = so as ISimpleAudioVolume;
                 if (s.Simple == null) s.Channels = so as IChannelAudioVolume;
                 if (s.Simple == null && s.Channels == null) continue;
@@ -695,6 +720,150 @@ public static class DeckAudio {
         float p;
         if (meter.GetPeakValue(out p) != 0) { meter = null; return 0; }
         return Pct(p);
+    }
+
+    /** For the automatic volume: how loud the default microphone is, 0 while it is muted (-1: no microphone). */
+    public static int Talk() {
+        int p = MicPeak();
+        if (p <= 0) return p;
+        bool m;
+        Check(Volume(Default(CAPTURE, 0).D).GetMute(out m));
+        return m ? 0 : p;
+    }
+
+    class Bar { public string Key; public IAudioMeterInformation M; }
+    static List<Bar> bars;
+    static DateTime barsAt;
+
+    /** How loud everything is right now: {"out":{device id: 0-100},"app":{program: 0-100}}. The list of programs is
+     *  looked up again every two seconds, in between only the meters are read. */
+    public static string Levels() {
+        if (bars == null || (DateTime.UtcNow - barsAt).TotalSeconds > 2) {
+            List<Bar> list = new List<Bar>();
+            Guid iid = typeof(IAudioMeterInformation).GUID;
+            foreach (Dev d in List(RENDER)) {
+                object o;
+                if (d.D.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out o) != 0) continue;
+                Bar b = new Bar(); b.Key = "o" + d.Id; b.M = (IAudioMeterInformation)o; list.Add(b);
+            }
+            foreach (Session s in Sessions(false)) {
+                if (s.Meter == null) continue;
+                Bar b = new Bar(); b.Key = "a" + s.App.ToLowerInvariant(); b.M = s.Meter; list.Add(b);
+            }
+            bars = list;
+            barsAt = DateTime.UtcNow;
+        }
+        Dictionary<string, float> top = new Dictionary<string, float>();
+        foreach (Bar b in bars) {
+            float p, old;
+            if (b.M.GetPeakValue(out p) != 0) p = 0;
+            top[b.Key] = top.TryGetValue(b.Key, out old) ? Math.Max(old, p) : p;
+        }
+        StringBuilder o1 = new StringBuilder(), a1 = new StringBuilder();
+        foreach (KeyValuePair<string, float> k in top) {
+            StringBuilder to = k.Key[0] == 'o' ? o1 : a1;
+            if (to.Length > 0) to.Append(',');
+            to.Append(Q(k.Key.Substring(1)) + ":" + Pct(k.Value));
+        }
+        return "{\"out\":{" + o1 + "},\"app\":{" + a1 + "}}";
+    }
+
+    /** Left / right of a playback device: -100 only left ... 0 the middle ... 100 only right. set: false only asks. */
+    public static string Balance(string id, bool set, int value) {
+        Dev d = Find(RENDER, id);
+        if (d == null) throw new Exception("no-device");
+        IAudioEndpointVolume ev = Volume(d.D);
+        int n;
+        Check(ev.GetChannelCount(out n));
+        if (n < 2) throw new Exception("no-balance");
+        float l, r;
+        Check(ev.GetChannelVolumeLevelScalar(0, out l));
+        Check(ev.GetChannelVolumeLevelScalar(1, out r));
+        float top = Math.Max(l, r);
+        if (set) {
+            float b = Math.Max(-100, Math.Min(100, value)) / 100f;
+            // the louder side keeps the volume, the other one goes down
+            Check(ev.SetChannelVolumeLevelScalar(0, b > 0 ? top * (1 - b) : top, IntPtr.Zero));
+            Check(ev.SetChannelVolumeLevelScalar(1, b < 0 ? top * (1 + b) : top, IntPtr.Zero));
+            Check(ev.GetChannelVolumeLevelScalar(0, out l));
+            Check(ev.GetChannelVolumeLevelScalar(1, out r));
+            top = Math.Max(l, r);
+        }
+        return "{\"name\":" + Q(d.Name) + ",\"v\":" + (top <= 0 ? 0 : (int)Math.Round(100 * (r - l) / top)) + "}";
+    }
+
+    static object policy;
+    static object Policy() {
+        if (policy != null) return policy;
+        string name = "Windows.Media.Internal.AudioPolicyConfig";
+        IntPtr h;
+        Check(WindowsCreateString(name, name.Length, out h));
+        try {
+            foreach (Type t in new Type[] { typeof(IAudioPolicyNew), typeof(IAudioPolicyOld) }) {
+                Guid iid = t.GUID;
+                object o;
+                if (RoGetActivationFactory(h, ref iid, out o) == 0) { policy = o; return o; }
+            }
+        } finally { WindowsDeleteString(h); }
+        throw new Exception("no-route");
+    }
+
+    const string RENDER_PATH = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+    const string DEVICE_PATH = "\\\\?\\SWD#MMDEVAPI#";
+
+    /** The device a program was sent to ('' : the default one). */
+    static string RouteOf(int pid) {
+        object p = Policy();
+        IntPtr h;
+        int hr = p is IAudioPolicyNew ? ((IAudioPolicyNew)p).GetApp((uint)pid, RENDER, 1, out h) : ((IAudioPolicyOld)p).GetApp((uint)pid, RENDER, 1, out h);
+        if (hr != 0 || h == IntPtr.Zero) return "";
+        try {
+            int n;
+            string s = Marshal.PtrToStringUni(WindowsGetStringRawBuffer(h, out n)) ?? "";
+            if (s.StartsWith(DEVICE_PATH, StringComparison.OrdinalIgnoreCase)) s = s.Substring(DEVICE_PATH.Length);
+            int at = s.LastIndexOf('#');
+            return at > 0 ? s.Substring(0, at) : s;
+        } finally { WindowsDeleteString(h); }
+    }
+
+    /** Programs that play sound and the device each one was sent to: [{app, title, id}]. */
+    public static string Routes() {
+        StringBuilder b = new StringBuilder("[");
+        List<string> seen = new List<string>();
+        foreach (Session s in Sessions(true)) {
+            string k = s.App.ToLowerInvariant();
+            if (seen.Contains(k)) continue;
+            seen.Add(k);
+            if (b.Length > 1) b.Append(',');
+            b.Append("{\"app\":" + Q(s.App) + ",\"title\":" + Q(s.Title) + ",\"id\":" + Q(RouteOf(s.Pid)) + "}");
+        }
+        return b.Append(']').ToString();
+    }
+
+    /** Sends a program's sound to a device, found by id, then by name (both empty: back to the default one). */
+    public static string Route(string app, string id, string name) {
+        List<Session> hits = FindApp(app);
+        Dev to = null;
+        if (!string.IsNullOrEmpty(id) || !string.IsNullOrEmpty(name)) {
+            List<Dev> list = List(RENDER);
+            foreach (Dev d in list) if (to == null && !string.IsNullOrEmpty(id) && d.Id == id) to = d;
+            foreach (Dev d in list) if (to == null && !string.IsNullOrEmpty(name) && d.Name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) to = d;
+            if (to == null) throw new Exception("no-device");
+        }
+        IntPtr h = IntPtr.Zero;
+        if (to != null) { string path = DEVICE_PATH + to.Id + RENDER_PATH; Check(WindowsCreateString(path, path.Length, out h)); }
+        try {
+            object p = Policy();
+            List<int> done = new List<int>();
+            foreach (Session s in hits) {
+                if (done.Contains(s.Pid)) continue;
+                done.Add(s.Pid);
+                foreach (int role in new int[] { 0, 1 }) { // games and system sounds, music and films
+                    Check(p is IAudioPolicyNew ? ((IAudioPolicyNew)p).SetApp((uint)s.Pid, RENDER, role, h) : ((IAudioPolicyOld)p).SetApp((uint)s.Pid, RENDER, role, h));
+                }
+            }
+        } finally { if (h != IntPtr.Zero) WindowsDeleteString(h); }
+        return to == null ? "null" : DevJson(to);
     }
 
     /** Emergency mute: every playback and recording device (or only the microphones). Returns the ones that were on, so only those come back. */
@@ -1006,6 +1175,333 @@ public static class DeckWatch {
 }
 '@
 
+# Window layouts, display modes, time at the PC, batteries. Compiled on first use only.
+$deskSource = @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class DeckDesk {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct PLACEMENT { public int length; public int flags; public int showCmd; public POINT min; public POINT max; public RECT normal; }
+    [StructLayout(LayoutKind.Sequential)] struct LASTINPUT { public uint cbSize; public uint dwTime; }
+    delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr w, uint cmd);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr w, int index);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr w, StringBuilder text, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr w, StringBuilder text, int max);
+    [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr w, ref PLACEMENT p);
+    [DllImport("user32.dll")] static extern bool SetWindowPlacement(IntPtr w, ref PLACEMENT p);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out RECT r);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr w, int cmd);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUT info);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int attr, out int value, int size);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder name, ref uint size);
+
+    static string Q(string s) {
+        StringBuilder b = new StringBuilder("\"");
+        foreach (char c in s ?? "") {
+            if (c == '"' || c == '\\') b.Append('\\').Append(c);
+            else if (c < ' ') b.Append("\\u").Append(((int)c).ToString("x4"));
+            else b.Append(c);
+        }
+        return b.Append('"').ToString();
+    }
+
+    static string PathOf(uint pid) {
+        IntPtr h = OpenProcess(0x1000, false, pid);
+        if (h == IntPtr.Zero) return "";
+        try {
+            StringBuilder b = new StringBuilder(1024);
+            uint n = 1024;
+            return QueryFullProcessImageName(h, 0, b, ref n) ? b.ToString() : "";
+        } finally { CloseHandle(h); }
+    }
+
+    // a Store app sits inside a frame window that belongs to another process
+    static string PathOfWindow(IntPtr w) {
+        uint pid;
+        GetWindowThreadProcessId(w, out pid);
+        string path = PathOf(pid);
+        if (!path.EndsWith("\\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase)) return path;
+        uint inner = 0;
+        EnumChildWindows(w, delegate (IntPtr c, IntPtr l) {
+            uint p;
+            GetWindowThreadProcessId(c, out p);
+            if (p != pid) { inner = p; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return inner != 0 ? PathOf(inner) : path;
+    }
+
+    static string TextOf(IntPtr w) { StringBuilder b = new StringBuilder(400); GetWindowText(w, b, 400); return b.ToString(); }
+    static string ClassOf(IntPtr w) { StringBuilder b = new StringBuilder(260); GetClassName(w, b, 260); return b.ToString(); }
+
+    // ---- window layouts ----
+
+    class Win { public IntPtr H; public string Exe; public string Cls; public string Title; public bool Used; }
+
+    /** The windows a person sees on this desktop: with a title, not a helper window, not on another virtual desktop. */
+    static List<Win> List() {
+        List<Win> list = new List<Win>();
+        EnumWindows(delegate (IntPtr w, IntPtr l) {
+            if (!IsWindowVisible(w) || GetWindow(w, 4) != IntPtr.Zero) return true; // GW_OWNER: a dialog follows its program
+            int ex = GetWindowLong(w, -20);
+            if ((ex & 0x80) != 0 && (ex & 0x40000) == 0) return true; // a tool window that is not on the taskbar
+            int cloaked;
+            if (DwmGetWindowAttribute(w, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+            string t = TextOf(w);
+            if (t == "") return true;
+            Win x = new Win();
+            x.H = w; x.Title = t; x.Cls = ClassOf(w);
+            if (x.Cls == "Progman" || x.Cls == "WorkerW" || x.Cls == "Shell_TrayWnd") return true;
+            x.Exe = Path.GetFileNameWithoutExtension(PathOfWindow(w));
+            if (x.Exe != "") list.Add(x);
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    /** Where every window is: [{ exe, cls, title, show, n: [normal place], r: [place on the screen] }]. only: one program (tests). */
+    public static string Save(string only) {
+        IntPtr old = SetThreadDpiAwarenessContext((IntPtr)(-4)); // real pixels, whatever the scaling of each monitor
+        try {
+            StringBuilder b = new StringBuilder("[");
+            foreach (Win w in List()) {
+                if (only != "" && !string.Equals(only, w.Exe, StringComparison.OrdinalIgnoreCase)) continue;
+                PLACEMENT p = new PLACEMENT(); p.length = Marshal.SizeOf(typeof(PLACEMENT));
+                RECT r;
+                if (!GetWindowPlacement(w.H, ref p) || !GetWindowRect(w.H, out r)) continue;
+                if (b.Length > 1) b.Append(',');
+                b.Append("{\"exe\":" + Q(w.Exe) + ",\"cls\":" + Q(w.Cls) + ",\"title\":" + Q(w.Title) + ",\"show\":" + p.showCmd +
+                    ",\"n\":[" + p.normal.L + "," + p.normal.T + "," + p.normal.R + "," + p.normal.B + "],\"r\":[" + r.L + "," + r.T + "," + r.R + "," + r.B + "]}");
+            }
+            return b.Append(']').ToString();
+        } finally { if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old); }
+    }
+
+    /** Puts windows back. pos: nine numbers for each one (show, normal place, place on the screen). Same program and kind of
+     *  window; when there are several, the one with the same title first. Returns { moved, missing }. */
+    public static string Place(string[] exes, string[] classes, string[] titles, int[] pos) {
+        IntPtr old = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try {
+            List<Win> now = List();
+            Win[] hit = new Win[exes.Length];
+            for (int round = 0; round < 2; round++) for (int i = 0; i < exes.Length; i++) {
+                if (hit[i] != null) continue;
+                foreach (Win w in now) {
+                    if (w.Used || w.Cls != classes[i] || !string.Equals(w.Exe, exes[i], StringComparison.OrdinalIgnoreCase)) continue;
+                    if (round == 0 && w.Title != titles[i]) continue;
+                    w.Used = true; hit[i] = w; break;
+                }
+            }
+            int moved = 0, missing = 0;
+            // the one that was in front when it was saved comes last, so it ends up on top
+            for (int i = exes.Length - 1; i >= 0; i--) {
+                if (hit[i] == null) { missing++; continue; }
+                IntPtr h = hit[i].H;
+                int k = i * 9, show = pos[k];
+                PLACEMENT p = new PLACEMENT(); p.length = Marshal.SizeOf(typeof(PLACEMENT));
+                GetWindowPlacement(h, ref p);
+                p.normal.L = pos[k + 1]; p.normal.T = pos[k + 2]; p.normal.R = pos[k + 3]; p.normal.B = pos[k + 4];
+                p.flags = 0;
+                p.showCmd = show == 2 ? 7 : 4; // minimized, or its normal size (without taking the focus)
+                bool ok = SetWindowPlacement(h, ref p);
+                if (show == 3) { ok = ok && ShowWindowAsync(h, 3); } // full size again, now on the right monitor
+                else if (show != 2) ok = SetWindowPos(h, IntPtr.Zero, pos[k + 5], pos[k + 6], pos[k + 7] - pos[k + 5], pos[k + 8] - pos[k + 6], 0x10) && ok; // snapped windows: where it really was
+                if (ok) moved++;
+            }
+            if (moved == 0) throw new Exception("no-layout");
+            return "{\"moved\":" + moved + ",\"missing\":" + missing + "}";
+        } finally { if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old); }
+    }
+
+    // ---- display modes ----
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct DISPLAY_DEVICE {
+        public int cb;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+        public int StateFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct DEVMODE {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+        public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+        public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+        public short dmLogPixels;
+        public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+        public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string dev, uint n, ref DISPLAY_DEVICE d, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsEx(string dev, int mode, ref DEVMODE m, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string dev, ref DEVMODE m, IntPtr w, uint flags, IntPtr p);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string dev, IntPtr m, IntPtr w, uint flags, IntPtr p);
+    [DllImport("user32.dll")] static extern int SetDisplayConfig(uint n1, IntPtr p, uint n2, IntPtr m, uint flags);
+
+    static DEVMODE Mode(string dev) {
+        DEVMODE m = new DEVMODE();
+        m.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+        if (!EnumDisplaySettingsEx(dev, -1, ref m, 0)) throw new Exception("no-display");
+        return m;
+    }
+
+    /** The monitors in use: [{ dev, name, w, h, hz, x, y, turn }]. */
+    public static string Displays() {
+        StringBuilder b = new StringBuilder("[");
+        for (uint i = 0; ; i++) {
+            DISPLAY_DEVICE d = new DISPLAY_DEVICE(); d.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE));
+            if (!EnumDisplayDevices(null, i, ref d, 0)) break;
+            if ((d.StateFlags & 1) == 0) continue;
+            DEVMODE m;
+            try { m = Mode(d.DeviceName); } catch (Exception) { continue; }
+            DISPLAY_DEVICE mon = new DISPLAY_DEVICE(); mon.cb = d.cb;
+            string name = EnumDisplayDevices(d.DeviceName, 0, ref mon, 0) ? mon.DeviceString : "";
+            if (b.Length > 1) b.Append(',');
+            b.Append("{\"dev\":" + Q(d.DeviceName) + ",\"name\":" + Q(name) + ",\"w\":" + m.dmPelsWidth + ",\"h\":" + m.dmPelsHeight + ",\"hz\":" + m.dmDisplayFrequency +
+                ",\"x\":" + m.dmPositionX + ",\"y\":" + m.dmPositionY + ",\"turn\":" + m.dmDisplayOrientation + "}");
+        }
+        return b.Append(']').ToString();
+    }
+
+    /** Sets saved modes. v: six numbers for each monitor (w, h, hz, x, y, turn). Every mode is tried out first: either all of
+     *  them fit or nothing changes. Returns how many monitors changed. */
+    public static int SetDisplays(string[] devs, int[] v) {
+        DEVMODE[] want = new DEVMODE[devs.Length];
+        bool[] other = new bool[devs.Length];
+        int n = 0;
+        for (int i = 0; i < devs.Length; i++) {
+            DEVMODE m = Mode(devs[i]);
+            int k = i * 6;
+            other[i] = m.dmPelsWidth != v[k] || m.dmPelsHeight != v[k + 1] || m.dmDisplayFrequency != v[k + 2] || m.dmPositionX != v[k + 3] || m.dmPositionY != v[k + 4] || m.dmDisplayOrientation != v[k + 5];
+            m.dmPelsWidth = v[k]; m.dmPelsHeight = v[k + 1]; m.dmDisplayFrequency = v[k + 2]; m.dmPositionX = v[k + 3]; m.dmPositionY = v[k + 4]; m.dmDisplayOrientation = v[k + 5];
+            m.dmFields = 0x20 | 0x80 | 0x80000 | 0x100000 | 0x400000; // position, turn, width, height, frequency
+            want[i] = m;
+            if (!other[i]) continue;
+            n++;
+            if (ChangeDisplaySettingsEx(devs[i], ref m, IntPtr.Zero, 2, IntPtr.Zero) != 0) throw new Exception("no-display"); // CDS_TEST
+        }
+        if (n == 0) return 0;
+        for (int i = 0; i < devs.Length; i++) if (other[i]) ChangeDisplaySettingsEx(devs[i], ref want[i], IntPtr.Zero, 0x10000001, IntPtr.Zero);
+        if (ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero) != 0) throw new Exception("no-display");
+        return n;
+    }
+
+    /** Like Win+P: which monitors show the picture. test: only asks whether it would work. */
+    public static void Project(string to, bool test) {
+        uint t = to == "internal" ? 1u : to == "clone" ? 2u : to == "extend" ? 4u : 8u;
+        if (SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, t | (test ? 0x40u : 0x80u)) != 0) throw new Exception("no-display");
+    }
+
+    // ---- time at the PC ----
+
+    static Dictionary<string, string> names = new Dictionary<string, string>();
+
+    /** The program in front and how long nobody touched mouse or keyboard: { exe, name, idle (seconds) }. */
+    public static string Use() {
+        IntPtr w = GetForegroundWindow();
+        string path = w == IntPtr.Zero ? "" : PathOfWindow(w), name;
+        if (!names.TryGetValue(path, out name)) {
+            name = "";
+            try { if (path != "") name = FileVersionInfo.GetVersionInfo(path).FileDescription ?? ""; } catch (Exception) { }
+            if (names.Count > 300) names.Clear();
+            names[path] = name;
+        }
+        LASTINPUT li = new LASTINPUT(); li.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUT));
+        uint idle = GetLastInputInfo(ref li) ? unchecked((uint)Environment.TickCount - li.dwTime) / 1000 : 0;
+        return "{\"exe\":" + Q(path == "" ? "" : Path.GetFileNameWithoutExtension(path)) + ",\"name\":" + Q(name.Trim()) + ",\"idle\":" + idle + "}";
+    }
+
+    // ---- batteries ----
+
+    [StructLayout(LayoutKind.Sequential)] struct PROPKEY { public Guid fmtid; public uint pid; }
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_ID_List_Size(out uint len, string filter, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_ID_List(string filter, char[] buf, uint len, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNode(out uint inst, string id, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode, EntryPoint = "CM_Get_DevNode_PropertyW")] static extern int CM_Get_DevNode_Property(uint inst, ref PROPKEY key, out uint type, byte[] buf, ref uint size, uint flags);
+    [StructLayout(LayoutKind.Sequential)] struct POWER { public byte AC, Flag, Percent, Saver; public int Left, Full; }
+    [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out POWER p);
+    [DllImport("xinput1_4.dll")] static extern int XInputGetBatteryInformation(int user, byte type, out short info);
+
+    static byte[] Prop(uint inst, string fmtid, uint pid) {
+        PROPKEY k = new PROPKEY(); k.fmtid = new Guid(fmtid); k.pid = pid;
+        uint type, size = 512;
+        byte[] buf = new byte[512];
+        if (CM_Get_DevNode_Property(inst, ref k, out type, buf, ref size, 0) != 0) return null;
+        byte[] r = new byte[size];
+        Array.Copy(buf, r, size);
+        return r;
+    }
+
+    static string Address(string id) {
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(id, "(?:DEV_|&)([0-9A-F]{12})(?:_|\\\\|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? m.Groups[1].Value.ToUpperInvariant() : "";
+    }
+
+    /** What Windows knows about batteries: [{ name, v: 0-100, on: charging, kind }]. */
+    public static string Batteries() {
+        StringBuilder b = new StringBuilder("[");
+        POWER p;
+        if (GetSystemPowerStatus(out p) && (p.Flag & 128) == 0 && p.Percent <= 100)
+            b.Append("{\"name\":\"\",\"kind\":\"pc\",\"v\":" + p.Percent + ",\"on\":" + (p.AC == 1 ? "true" : "false") + "}");
+        Dictionary<string, string> name = new Dictionary<string, string>();
+        Dictionary<string, int> level = new Dictionary<string, int>();
+        List<string> away = new List<string>();
+        foreach (string kind in new string[] { "BTHENUM", "BTHLE", "BTHLEDEVICE" }) {
+            uint len;
+            if (CM_Get_Device_ID_List_Size(out len, kind, 0x101) != 0 || len < 2) continue; // of this kind, present
+            char[] buf = new char[len];
+            if (CM_Get_Device_ID_List(kind, buf, len, 0x101) != 0) continue;
+            foreach (string id in new string(buf).Split('\0')) {
+                string a = id == "" ? "" : Address(id);
+                uint inst;
+                if (a == "" || CM_Locate_DevNode(out inst, id, 0) != 0) continue;
+                byte[] v = Prop(inst, "104EA319-6EE2-4701-BD47-8DDBF425BBE5", 2);
+                if (v != null && v.Length == 1 && v[0] <= 100) level[a] = v[0];
+                if (id.IndexOf("\\DEV_", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                byte[] n = Prop(inst, "a45c254e-df1c-4efd-8020-67d146a850e0", 14);
+                if (n != null) name[a] = Encoding.Unicode.GetString(n).TrimEnd('\0');
+                byte[] c = Prop(inst, "83DA6326-97A6-4088-9453-A1923F573B29", 15); // connected right now
+                if (c != null && c.Length == 1 && c[0] == 0) away.Add(a);
+            }
+        }
+        foreach (KeyValuePair<string, int> x in level) {
+            string n;
+            if (away.Contains(x.Key)) continue;
+            if (b.Length > 1) b.Append(',');
+            b.Append("{\"name\":" + Q(name.TryGetValue(x.Key, out n) ? n : "Bluetooth") + ",\"kind\":\"bt\",\"v\":" + x.Value + ",\"on\":false}");
+        }
+        try {
+            for (int i = 0; i < 4; i++) {
+                short info; // low byte: kind of battery, high byte: empty, low, medium, full
+                if (XInputGetBatteryInformation(i, 0, out info) != 0) continue;
+                int t = info & 255, l = (info >> 8) & 255;
+                if (t != 2 && t != 3) continue;
+                if (b.Length > 1) b.Append(',');
+                b.Append("{\"name\":\"\",\"kind\":\"pad\",\"n\":" + (i + 1) + ",\"v\":" + new int[] { 5, 30, 65, 100 }[Math.Min(3, l)] + ",\"on\":false,\"about\":true}");
+            }
+        } catch (DllNotFoundException) { }
+        return b.Append(']').ToString();
+    }
+}
+'@
+
 # "Now playing": what Windows shows in its media flyout (Spotify, browsers, players). Loaded on first use.
 $script:mediaManager = $null
 function Wait-WinRt($op, [Type]$type) {
@@ -1191,6 +1687,11 @@ while ($true) {
                     'endpoint' { $out = [DeckAudio]::EndpointSet($flow, [string]$m.id, [int]$m.level, [int]$m.mute) }
                     'snapshot' { $out = [DeckAudio]::Snapshot() }
                     'meter' { $out = [string][DeckAudio]::MicPeak() }
+                    'talk' { $out = [string][DeckAudio]::Talk() }
+                    'levels' { $out = [DeckAudio]::Levels() }
+                    'balance' { $out = [DeckAudio]::Balance([string]$m.id, ($null -ne $m.value), [int]$m.value) }
+                    'routes' { $out = [DeckAudio]::Routes() }
+                    'route' { $out = [DeckAudio]::Route([string]$m.app, [string]$m.id, [string]$m.name) }
                     'panic' { $out = [DeckAudio]::Panic([bool]$m.inputs) }
                     'unmute' {
                         [DeckAudio]::Unmute(0, [string[]]@($m.outputs | Where-Object { $_ }))
@@ -1218,6 +1719,27 @@ while ($true) {
             'setclip' {
                 if (-not ('DeckWatch' -as [type])) { Add-Type -TypeDefinition $watchSource }
                 $out = [DeckWatch]::SetClip([string]$m.text)
+            }
+            'desk' {
+                if (-not ('DeckDesk' -as [type])) { Add-Type -TypeDefinition $deskSource }
+                switch ([string]$m.op) {
+                    'use' { $out = [DeckDesk]::Use() }
+                    'battery' { $out = [DeckDesk]::Batteries() }
+                    'save' { $out = [DeckDesk]::Save([string]$m.only) }
+                    'place' {
+                        $pos = New-Object System.Collections.Generic.List[int]
+                        foreach ($w in $m.list) { $pos.Add([int]$w.show); foreach ($x in $w.n) { $pos.Add([int]$x) }; foreach ($x in $w.r) { $pos.Add([int]$x) } }
+                        $out = [DeckDesk]::Place([string[]]@($m.list | ForEach-Object { [string]$_.exe }), [string[]]@($m.list | ForEach-Object { [string]$_.cls }), [string[]]@($m.list | ForEach-Object { [string]$_.title }), $pos.ToArray())
+                    }
+                    'displays' { $out = [DeckDesk]::Displays() }
+                    'setdisplays' {
+                        $v = New-Object System.Collections.Generic.List[int]
+                        foreach ($d in $m.list) { foreach ($x in @($d.w, $d.h, $d.hz, $d.x, $d.y, $d.turn)) { $v.Add([int]$x) } }
+                        $out = [string][DeckDesk]::SetDisplays([string[]]@($m.list | ForEach-Object { [string]$_.dev }), $v.ToArray())
+                    }
+                    'project' { [DeckDesk]::Project([string]$m.to, [bool]$m.test) }
+                    default { throw "unknown desk command: $($m.op)" }
+                }
             }
             'bright' {
                 if (-not ('DeckWatch' -as [type])) { Add-Type -TypeDefinition $watchSource }

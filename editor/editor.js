@@ -23,10 +23,12 @@ const ACTION_TYPES = [
   ['play', '🎵 Ses dosyası çal'],
   ['panel', '✨ Panelin kendisi (ışık, genel bakış, karart)'],
   ['cycle', '🔂 Sırayla (her basışta sıradaki eylem)'],
+  ['spotify', '🟢 Spotify çalma listesi çal'],
+  ['ha', '🏠 Home Assistant (lamba, priz, sahne)'],
 ];
 const STEP_TYPES = ACTION_TYPES.filter(([t]) => !['macro', 'page', 'panel', 'cycle'].includes(t)).concat([['wait', '⏱️ Bekle']]);
 const TOGGLE_TYPES = ACTION_TYPES.filter(([t]) => t !== 'page' && t !== 'panel');
-const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️', system: '⏻', cycle: '🔂', wol: '⏰', panel: '✨', play: '🎵' };
+const TYPE_ICON = { open: '🚀', keys: '⌨️', media: '🎵', text: '✍️', cmd: '🖥️', macro: '🔁', page: '📄', obs: '🎬', soundpad: '🔊', steam: '🎮', discord: '💬', audio: '🎚️', system: '⏻', cycle: '🔂', wol: '⏰', panel: '✨', play: '🎵', spotify: '🟢', ha: '🏠' };
 const DEFAULT_ACTION = {
   open: () => ({ type: 'open', target: '' }),
   keys: () => ({ type: 'keys', keys: '' }),
@@ -45,6 +47,8 @@ const DEFAULT_ACTION = {
   wol: () => ({ type: 'wol', mac: '' }),
   panel: () => ({ type: 'panel', do: 'light' }),
   play: () => ({ type: 'play', file: '' }),
+  spotify: () => ({ type: 'spotify', uri: '' }),
+  ha: () => ({ type: 'ha', entity: '' }),
   cycle: () => ({ type: 'cycle', steps: [{ type: 'keys', keys: '' }, { type: 'keys', keys: '' }] }),
 };
 const AUDIO_DO = [
@@ -58,6 +62,8 @@ const AUDIO_DO = [
   ['micsoff', 'Bütün mikrofonlar ve OBS sanal kamerası kapalı'],
   ['micson', 'Mikrofonları geri aç (sadece önceden açık olanlar)'],
   ['profile', 'Ses profili uygula (Oyun, Film, Toplantı…)'],
+  ['route', 'Bir programı başka bir aygıttan çal'],
+  ['duck', 'Otomatik ses kısmayı aç / kapat'],
 ];
 const AUDIO_HINT = {
   ptt: 'Panelde butona basılı tuttuğun sürece mikrofon açık kalır; bırakınca önceki hâline döner (kapalıysa yine kapanır). Bağlantı koparsa 3 saniye, en geç 1 dakika sonra kendiliğinden döner.',
@@ -74,6 +80,9 @@ const SYSTEM_DO = [
   ['restart', '🔄 Yeniden başlat'],
   ['shutdown', '⏻ Kapat (hemen)'],
   ['plan', '🔋 Güç planını değiştir'],
+  ['windows', '🪟 Pencere düzenini uygula'],
+  ['display', '🖥️ Ekran profilini uygula'],
+  ['project', '📺 İkinci ekran: genişlet, yinele…'],
 ];
 const POWER_PLAN = [['high', '🚀 Yüksek performans'], ['balanced', '⚖️ Dengeli'], ['saver', '🍃 Güç tasarrufu']];
 const SYSTEM_HINT = {
@@ -170,12 +179,14 @@ const mediaBtn = (label, icon, key, repeat) => () => btn(label, icon, Object.ass
 const OWN_TILES = ['timer', 'note', 'todo', 'counter', 'addon'];
 const newId = () => Math.random().toString(36).slice(2, 10);
 const ownOpt = (type, opt) => {
+  if (type === 'stack') return { items: [{ widget: 'clock' }, { widget: 'media' }, { widget: 'cpu' }] };
   const o = Object.assign({}, opt, OWN_TILES.includes(type) ? { id: newId() } : {});
   return Object.keys(o).length ? { opt: o } : {};
 };
 /** A copied tile starts empty instead of sharing the note or the timer of the first one. */
 function freshId(b) {
   if (b && OWN_TILES.includes(b.widget)) b.opt = Object.assign({}, b.opt, { id: newId() });
+  if (b && Array.isArray(b.items)) b.items.forEach(freshId); // the tiles of a stack
   return b;
 }
 
@@ -212,6 +223,10 @@ const LIBRARY = [
     { icon: '🎵', name: 'Ses dosyası çal', desc: 'mp3, wav… bilgisayarın hoparlöründen', make: () => btn('Ses', '🎵', { type: 'play', file: '' }, { color: '#2b6cb0' }), then: 'f-file' },
     { icon: '🎺', name: 'Ses paneli yap', desc: 'Birkaç ses dosyası seç, her biri bir buton olsun', special: 'sounds' },
     tile('msleep', '🌙', 'Müzik uyku zamanlayıcısı', 'Süre bitince müzik yavaşça susar', 1, 1),
+    tile('spectrum', '📊', 'Ses çubukları', 'Çalan sese göre oynar (spektrum)', 2, 1),
+    tile('spotify', '🟢', 'Spotify sırası', 'Sıradaki şarkılar; dokununca o şarkıya geçer', 2, 2),
+    tile('spotify', '💿', 'Spotify çalma listelerim', 'Dokununca çalar', 2, 2, { show: 'lists' }),
+    { icon: '💿', name: 'Çalma listesi butonu', desc: 'Tek bir Spotify listesi', make: () => btn('Çalma listesi', '💿', DEFAULT_ACTION.spotify(), { color: '#1f7a43' }), then: 'pickSpotify' },
   ]],
   ['Günlük', [
     tile('weather', '⛅', 'Hava durumu', 'Şu an, saat saat ve 5 gün', 2, 2, null, 'pickPlace'),
@@ -229,6 +244,7 @@ const LIBRARY = [
     tile('rates', '💱', 'Döviz, altın, kripto', 'Türk lirası karşılığı', 2, 1),
     tile('news', '📰', 'Haberler', 'Bir haber sitesinin akışı (RSS); dokununca bilgisayarda açılır', 2, 2, { url: 'https://www.trthaber.com/sondakika.rss' }),
     tile('photos', '🖼️', 'Fotoğraf çerçevesi', 'Bir klasördeki resimler sırayla', 2, 2, null, 'f-dir'),
+    tile('usage', '⏳', 'Bilgisayar süresi', 'Bugün ve son 7 gün, program program', 2, 2),
   ]],
   ['Bilgisayarı kullan', [
     tile('trackpad', '🖱️', 'Dokunmatik fare', 'İmleç, tıklama, iki parmakla kaydırma', 2, 2),
@@ -236,6 +252,7 @@ const LIBRARY = [
     tile('clips', '📋', 'Pano geçmişi', 'Son kopyaladığın 10 metin', 2, 2),
     tile('procs', '📊', 'Çalışan programlar', 'İşlemci ve bellek kullanımı; iki dokunuşla kapat', 2, 2),
     tile('bright', '🔆', 'Ekran parlaklığı', 'Monitörün kendi parlaklığı', 2, 1),
+    tile('screen', '🖥️', 'Bilgisayar ekranı', 'Ekranını tablette gör; dokununca büyür', 3, 2),
     tile('cmd', '📟', 'Komut çıktısı', 'Bir komutu düzenli çalıştırıp sonucunu gösterir', 2, 1, null, 'f-command'),
   ]],
   ['Oyunlar', [
@@ -270,6 +287,11 @@ const LIBRARY = [
       make: () => btn('Mikrofonlar kapat', '🎙️', { type: 'audio', do: 'micsoff' }, { color: '#2f855a', toggle: { label: 'Mikrofonlar kapalı', icon: '🙈', color: '#9b2c2c', action: { type: 'audio', do: 'micson' } } }),
     },
     { icon: '🎛️', name: 'Ses profili', desc: 'Oyun, Film, Toplantı… tek dokunuşla', make: () => btn('Ses profili', '🎛️', { type: 'audio', do: 'profile', name: '' }, { color: '#8e4ec6' }), then: 'pickProfile' },
+    { icon: '📉', name: 'Otomatik ses kısma', desc: 'Konuşunca müzik kısılır; butonla aç / kapat', make: () => btn('Ses kısma kapalı', '📈', { type: 'audio', do: 'duck', state: 'on' }, { color: '#4a5568', toggle: { label: 'Ses kısma açık', icon: '📉', color: '#2f855a', action: { type: 'audio', do: 'duck', state: 'off' } } }) },
+    tile('routes', '🔀', 'Program çıkışları', 'Oyun kulaklıkta, müzik hoparlörde: her program ayrı aygıtta', 2, 2),
+    { icon: '🔀', name: 'Programı aygıta gönder', desc: 'Bir programı seçtiğin aygıttan çalar', make: () => btn('Program çıkışı', '🔀', { type: 'audio', do: 'route', app: '' }, { color: '#0e7490' }), then: 'pickAudioApp' },
+    tile('balance', '⚖️', 'Sağ-sol dengesi', 'Kulaklığın ya da hoparlörün', 2, 1),
+    tile('listen', '🎧', 'Bilgisayarı buradan dinle', 'Bilgisayarın sesi tabletten gelir', 2, 1),
   ]],
   ['Sistem', [
     { icon: '🔒', name: 'Bilgisayarı kilitle', make: () => btn('Kilitle', '🔒', { type: 'system', do: 'lock' }, { color: '#4a5568' }) },
@@ -279,6 +301,10 @@ const LIBRARY = [
     { icon: '🔄', name: 'Yeniden başlat', desc: 'Basılı tutarak', make: () => btn('Yeniden başlat', '🔄', { type: 'system', do: 'restart' }, { color: '#b7791f', confirm: true }) },
     { icon: '⏻', name: 'Bilgisayarı kapat', desc: 'Hemen, basılı tutarak', make: () => btn('Kapat', '⏻', { type: 'system', do: 'shutdown' }, { color: '#9b2c2c', confirm: true }) },
     { icon: '🔋', name: 'Güç planı', desc: 'Her basışta yüksek performans ↔ dengeli', make: () => btn('Dengeli', '⚖️', { type: 'system', do: 'plan', plan: 'high' }, { color: '#4a5568', toggle: { label: 'Performans', icon: '🚀', color: '#c4302b', action: { type: 'system', do: 'plan', plan: 'balanced' } } }) },
+    { icon: '🪟', name: 'Pencere düzeni', desc: 'Kaydettiğin düzene döner: hangi pencere nerede', make: () => btn('Pencere düzeni', '🪟', { type: 'system', do: 'windows', name: '' }, { color: '#3c3f8f' }) },
+    { icon: '🖥️', name: 'Ekran profili', desc: 'Çözünürlük ve yenileme hızı', make: () => btn('Ekran profili', '🖥️', { type: 'system', do: 'display', name: '' }, { color: '#3c3f8f' }) },
+    { icon: '📺', name: 'İkinci ekranı genişlet / yinele', desc: 'Win+P gibi', make: () => btn('Ekranı genişlet', '📺', { type: 'system', do: 'project', to: 'extend' }, { color: '#3c3f8f' }) },
+    tile('battery', '🔋', 'Cihaz pilleri', 'Kulaklık, fare, kol, dizüstü', 2, 1),
     { icon: '🖥️', name: 'Masaüstünü göster', make: keysBtn('Masaüstü', '🖥️', 'win+d') },
     { icon: '➡️', name: 'Sonraki sanal masaüstü', make: keysBtn('Masaüstü →', '➡️', 'ctrl+win+right') },
     { icon: '⬅️', name: 'Önceki sanal masaüstü', make: keysBtn('← Masaüstü', '⬅️', 'ctrl+win+left') },
@@ -298,7 +324,13 @@ const LIBRARY = [
     { icon: '🌐', name: 'İnternet hızı', desc: 'İndirme / yükleme', widget: 'net' },
     { icon: '🕒', name: 'Saat ve tarih', widget: 'clock' },
   ].map((it) => Object.assign(it, { make: () => ({ widget: it.widget }) }))],
+  ['Ev ve kameralar', [
+    tile('ha', '🏠', 'Home Assistant', 'Lambalar, prizler, sensörler, sahneler', 2, 2, null, 'pick-ha'),
+    { icon: '💡', name: 'Ev butonu', desc: 'Tek bir lamba, priz ya da sahne', make: () => btn('Ev', '💡', DEFAULT_ACTION.ha(), { color: '#b7791f' }), then: 'pickHa' },
+    tile('camera', '📹', 'IP kamera', 'Kapı, bebek, dükkân kamerası', 2, 2, null, 'f-cam'),
+  ]],
   ['Panel', [
+    tile('stack', '🗂️', 'Akıllı yığın', 'Birkaç kutucuk tek yerde; işe yarayan öne gelir', 2, 2),
     { icon: '📂', name: 'Klasör', desc: 'İçine buton koyduğun alt sayfa', special: 'folder' },
     { icon: '⇄', name: 'Açık / kapalı butonu', desc: 'İki durumlu, ör. mikrofon', make: () => btn('Mikrofon açık', '🎙️', { type: 'keys', keys: '' }, { color: '#2f855a', toggle: { label: 'Mikrofon kapalı', icon: '🔇', color: '#9b2c2c' } }), then: 'record' },
     { icon: '➡️', name: 'Sayfa değiştir', make: () => btn('Sonraki sayfa', '➡️', { type: 'page', page: 'next' }) },
@@ -347,6 +379,7 @@ const LIBRARY = [
     { icon: '🎲', name: 'Rastgele ses', make: () => btn('Rastgele', '🎲', { type: 'soundpad', do: 'random' }, { color: '#c4302b' }) },
   ]],
   ['Steam', [
+    tile('friends', '👥', 'Steam arkadaşları', 'Kim çevrimiçi, ne oynuyor', 2, 2),
     { icon: '👤', name: 'Hesaba geç', desc: 'Steam bu hesapla yeniden açılır', make: () => btn('Steam hesabı', '👤', DEFAULT_ACTION.steam(), { color: '#2a475e' }), then: 'pickSteam' },
     { icon: '🎮', name: 'Kütüphane', make: () => btn('Kütüphane', '🎮', { type: 'open', target: 'steam://open/games' }, { color: '#2a475e' }) },
     { icon: '👥', name: 'Arkadaşlar', make: () => btn('Arkadaşlar', '👥', { type: 'open', target: 'steam://open/friends' }, { color: '#2a475e' }) },
@@ -376,6 +409,7 @@ const S = {
   page: 0,
   sel: null,         // index of the selected button on the page
   area: null,        // { i, w, h }: empty squares picked together (drag across empty squares)
+  sub: null,         // index of the opened tile of the selected stack
   tab: 'action',     // inspector tab: action | look | toggle
   dirty: false,
   saving: false,
@@ -698,6 +732,7 @@ async function load(quiet = false) {
   S.media = r.media;
   S.drives = r.drives || [];
   S.info = r.info;
+  renderDeviceChoice();
   S.log = r.log || [];
   S.version = r.version;
   S.tileKeys = r.tiles || {};
@@ -726,7 +761,7 @@ async function load(quiet = false) {
 
 async function refreshInfo() {
   const r = await api('GET', '/api/editor/state');
-  if (r.status === 200) { S.info = r.info; renderDevices(); }
+  if (r.status === 200) { S.info = r.info; renderDevices(); renderDeviceChoice(); }
 }
 
 // live news from the server: outside edits, phones and tablets coming and going, presses, the log
@@ -757,6 +792,8 @@ function listen() {
   es.addEventListener('clients', (ev) => {
     try { S.info.clients = JSON.parse(ev.data).count; } catch (e) { return; }
     renderDevices();
+    clearTimeout(S.els.devTimer);
+    S.els.devTimer = setTimeout(refreshInfo, 1500); // maybe a new one: it can get pages of its own
   });
   es.addEventListener('pressed', (ev) => {
     let d = {};
@@ -950,6 +987,9 @@ function renderPanelOpts() {
     field('Sayfalar kendiliğinden sırayla dönsün', select(ROTATE.map(([v, t]) => [String(v), t]), String(p.rotate || 0), (v) => set((q) => { q.rotate = Number(v); }))),
     p.rotate ? hint(`Kimse dokunmazken, sayfa adının yanındaki "🔄 Sırayla gösterilsin" işaretli sayfalar döner (en az 2 sayfa). Şu an işaretli: ${S.data.pages.filter((x) => x.rotate).length}.`) : null,
     check('💬 Discord\'da ses kanalındayken altta şerit göster', !!p.dcbar, (v) => set((q) => { q.dcbar = v; })),
+    check('🎚️ Ses çubuklarında anlık ses seviyesi görünsün', p.levels !== false, (v) => set((q) => { if (v) delete q.levels; else q.levels = false; })),
+    check('☀️ Ekran hep açık kalsın (deneysel)', !!p.awake, (v) => set((q) => { if (v) q.awake = true; else delete q.awake; })),
+    p.awake ? hint('Tablet, sessiz ve siyah küçük bir video çalarak uyanık tutulur; panele bir kez dokununca başlar. Tablette müzik çalıyorsa durabilir. Şarjda tut. İşe yaramazsa cihazın "Otomatik Kilit" ayarını kapat.') : null,
     check('Bilgisayar kapalıyken saat göster', p.offlineClock !== false, (v) => set((q) => { q.offlineClock = v; })),
     hint('Bir web sayfası ekran parlaklığını değiştiremez: karartınca ekran siyaha döner. Tablet hiç kilitlenmesin istiyorsan cihazın kendi "Otomatik Kilit" ayarını kapat.'),
   ].filter(Boolean));
@@ -973,13 +1013,23 @@ function styleSwatches(el, key, list, fallback) {
   mark();
 }
 
+/** "Bu sayfa hangi cihazlarda görünsün?": kinds of devices and the ones we know by name. */
+function renderDeviceChoice() {
+  const el = $('#page-on');
+  const now = S.data ? curPage().on || '' : '';
+  const own = (S.info.devices || []).map((d) => ['d:' + d.id, 'Sadece: ' + d.name]);
+  if (now.startsWith('d:') && !own.some(([v]) => v === now)) own.push([now, 'Sadece: silinmiş bir cihaz']);
+  el.replaceChildren(...[['', '📱 Her cihazda'], ['tablet', 'Sadece tablette'], ['phone', 'Sadece telefonda'], ...own].map(([value, text]) => h('option', { value, text })));
+  el.value = now;
+}
+
 function renderPageHead() {
   $('#page-name').value = curPage().name;
   $('#page-hidden').checked = !!curPage().hidden;
   $('#page-stay').checked = !!curPage().stay;
   $('#page-stay-wrap').hidden = !(S.data.panel && S.data.panel.idleHome > 0);
   $('#page-rotate').checked = !!curPage().rotate;
-  $('#page-on').value = curPage().on || '';
+  renderDeviceChoice();
   $('#page-rotate-wrap').hidden = !(S.data.panel && S.data.panel.rotate > 0);
 }
 
@@ -1086,19 +1136,23 @@ function lookOf(b, alt) {
   return { label: pick('label'), icon: pick('icon'), color: pick('color'), textColor: pick('textColor') };
 }
 
-function tileNode(b, key = '') {
+/** at: [page, index], for the tiles inside a stack */
+function tileNode(b, key = '', at = null) {
   const bg = b.color || (S.data && S.data.style.keyColor);
   const node = h('div', { class: 'key widget' + (!b.textColor && isLight(bg) ? ' light' : '') });
   if (b.color) node.style.backgroundColor = DeckWidgets.look.glass(b.color, S.data.style);
   if (b.textColor) node.style.color = b.textColor;
-  node.append(DeckWidgets.create(b, key));
+  const [page, index] = at || [];
+  const w = DeckWidgets.create(b, key, at ? (n) => tileKeyAt(page, index + '.' + n) : undefined);
+  if (b.widget === 'stack' && S.sub !== null && b === selButton() && w.kids[S.sub]) DeckWidgets.EXT.stack.hold(w, S.sub); // the one being edited
+  node.append(w);
   return node;
 }
 
 const tileKeyAt = (page, index) => S.tileKeys[page + ':' + index] || '';
 
-function keyNode(b, { alt = false, tileKey = '' } = {}) {
-  if (b.widget) return tileNode(b, tileKey);
+function keyNode(b, { alt = false, tileKey = '', at = null } = {}) {
+  if (b.widget) return tileNode(b, tileKey, at);
   const L = lookOf(b, alt);
   const img = IMAGE.test(L.icon);
   const cls = ['key'];
@@ -1122,7 +1176,7 @@ function renderCell(it) {
   const cell = h('div', { class: 'cell' + (b ? '' : ' empty') + (S.sel === i ? ' sel' : ''), 'data-i': String(i) });
   DeckWidgets.place(cell, it);
   if (b && b.widget) {
-    const key = tileNode(b, tileKeyAt(S.page, i));
+    const key = tileNode(b, tileKeyAt(S.page, i), [S.page, i]);
     const errs = errorsAt(S.page, i);
     if (errs.length) { key.append(h('div', { class: 'warn', text: '!' })); key.title = errs[0].error; }
     if (b.action) key.append(h('div', { class: 'type', text: TYPE_ICON[b.action.type] || '' }));
@@ -1152,7 +1206,7 @@ function refreshMini() {
   const mini = S.els.mini;
   const b = selButton();
   if (!mini || !mini.isConnected || !b) return;
-  mini.replaceChildren(keyNode(b, { alt: S.tab === 'toggle', tileKey: tileKeyAt(S.page, S.sel) }));
+  mini.replaceChildren(keyNode(b, { alt: S.tab === 'toggle', tileKey: tileKeyAt(S.page, S.sel), at: [S.page, S.sel] }));
   DeckWidgets.fitAll(mini);
   const title = $('.insp-title b');
   if (title) title.textContent = b.widget ? DeckWidgets.titleOf(b) : b.label || b.icon || 'Buton';
@@ -1687,6 +1741,7 @@ function runThen(then) {
   else if (then === 'pickRadio' || then === 'pickAddon') { const el = $(then === 'pickRadio' ? '#pick-radio' : '#pick-addon'); if (el && !(then === 'pickAddon' && (S.addons || []).length)) el.click(); }
   else if (/^f-/.test(then)) focus('#' + then);
   else if (then === 'date') focus('#f-date');
+  else if (['pick-ha', 'pickHa', 'pickSpotify'].includes(then)) { const el = $(then === 'pickSpotify' ? '#pick-spotify' : '#pick-ha'); if (el) el.click(); }
   else if (['pickSound', 'pickSteam', 'pickChannel', 'pickOutput', 'pickAudioApp', 'pickProfile'].includes(then)) {
     const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel', pickOutput: 'pick-device', pickAudioApp: 'pick-audio-app', pickProfile: 'pick-profile' }[then]);
     if (b) b.click();
@@ -1764,7 +1819,8 @@ function renderInspector() {
     return;
   }
   if (!b.widget && (!b.action || typeof b.action !== 'object')) b.action = DEFAULT_ACTION.open();
-  const soundTile = !!(b.widget && DeckWidgets.CTL[b.widget]);
+  const soundTile = !!(b.widget && (DeckWidgets.CTL[b.widget] || b.widget === 'stack')); // (the tiles in a stack have their own press actions)
+  if (S.els.subOf !== b) { S.els.subOf = b; S.sub = null; }
   if (b.widget && S.tab === 'toggle') S.tab = 'widget';
   if (S.tab === 'toggle' && isPtt(b.action) && !b.toggle) S.tab = 'action';
   if (soundTile && S.tab === 'action') S.tab = 'widget'; // a sound tile is all sliders and buttons: nothing else to press
@@ -1839,8 +1895,8 @@ function renderAreaPanel(box) {
 }
 
 /** Every kind of tile in groups; only the group of the chosen one (or the first) is open. */
-function widgetPicker(current, onPick) {
-  const groups = DeckWidgets.GROUPS;
+function widgetPicker(current, onPick, without = '') {
+  const groups = DeckWidgets.GROUPS.map(([name, types]) => [name, types.filter((t) => t !== without)]).filter(([, types]) => types.length);
   const open = Math.max(0, groups.findIndex(([, types]) => types.includes(current)));
   return h('div', { class: 'wgroups' }, groups.map(([name, types], i) => {
     const box = h('div', { class: 'wtypes', hidden: i !== open }, types.map((type) => {
@@ -1918,9 +1974,14 @@ function sizeField(b) {
       h('span', { class: 'size-label', text: 'Yükseklik' }), seg(opts(4), s.h, (v) => setSize(s.w, v))));
 }
 
-function widgetTab(body, b) {
+/** inStack: b is one of the tiles of a stack (editor/more.js) */
+function widgetTab(body, b, inStack = false) {
   const rerender = () => { renderGrid(); renderInspector(); };
-  body.append(field('Ne gösterilsin?', widgetPicker(b.widget, (type) => edit(() => {
+  const picker = field('Ne gösterilsin?', widgetPicker(b.widget, (type) => edit(() => {
+    // the tile that was here becomes the first one of the new stack
+    const first = type === 'stack' && b.widget !== 'stack' ? copy(b) : null;
+    if (first) for (const k of ['span', 'longPress', 'confirm']) delete first[k];
+    if (type !== 'stack') delete b.items;
     b.widget = type;
     if (type === 'disk') b.drive = b.drive || 'C:';
     else delete b.drive;
@@ -1930,9 +1991,11 @@ function widgetTab(body, b) {
     else delete b.show;
     delete b.opt;
     Object.assign(b, ownOpt(type));
+    if (first) { b.items = [first]; for (const k of ['label', 'color', 'textColor', 'icon', 'action', 'longPress', 'confirm']) delete b[k]; }
     // a sound tile is all sliders and buttons: it has no press action of its own
     if (DeckWidgets.CTL[type]) { delete b.action; delete b.longPress; delete b.confirm; }
-  }, { after: rerender }))));
+  }, { after: rerender }), inStack ? 'stack' : ''));
+  if (b.widget !== 'stack') body.append(picker);
   if (b.widget === 'disk') {
     const drives = S.drives.length ? S.drives : ['C:'];
     body.append(field('Hangi disk?', select(drives.map((d) => [d, d + ' sürücüsü']), b.drive || 'C:', (v) => edit(() => { b.drive = v; }, { after: rerender }))));
@@ -1953,7 +2016,9 @@ function widgetTab(body, b) {
     }, { after, coalesce: after !== rerender });
     TILE_FIELDS[b.widget](body, o, set, b, rerender);
   }
-  body.append(sizeField(b), hint(WIDGET_HINT[b.widget] || ''));
+  if (!inStack) body.append(sizeField(b));
+  if (b.widget === 'stack') body.append(picker); // what is inside matters more here
+  body.append(hint(WIDGET_HINT[b.widget] || ''));
 }
 
 // ---------- settings of the richer tiles ----------
@@ -2476,6 +2541,7 @@ function renderAction(wrap, a, opts = {}) {
     open: openFields, keys: keysFields, media: mediaFields, text: textFields, cmd: cmdFields, macro: macroFields, page: pageFields,
     obs: obsFields, wait: waitFields, soundpad: soundpadFields, steam: steamFields, discord: discordFields, audio: audioFields,
     system: systemFields, cycle: macroFields, wol: wolFields, panel: panelFields, play: (...args) => playFields(...args), // in gallery.js
+    spotify: (...args) => spotifyFields(...args), ha: (...args) => haFields(...args), // in more.js
   };
   const build = builders[a.type];
   if (build) build(body, a, Object.assign({}, opts, { rerender }));
@@ -2911,10 +2977,13 @@ function audioFields(body, a, opts) {
     if (v === 'output' || v === 'input') a.device = '';
     if (v === 'app') { a.app = ''; a.step = 10; }
     if (v === 'profile') a.name = '';
+    if (v === 'route') a.app = '';
+    if (v === 'duck') a.state = 'toggle';
     if (v === 'ptt' && opts.button) { delete opts.button.confirm; delete opts.button.longPress; delete opts.button.toggle; }
   }, { after: () => { opts.rerender(); if (opts.button) renderInspector(); } }))));
 
   if (AUDIO_HINT[what]) { body.append(hint(AUDIO_HINT[what])); return; }
+  if (what === 'route' || what === 'duck') { audioMore(body, a, opts, what); return; }
 
   if (what === 'profile') {
     const b = opts.button;
@@ -2994,11 +3063,16 @@ function systemFields(body, a, opts) {
     a.do = v;
     if (v === 'plan') a.plan = a.plan || 'high';
     else delete a.plan;
+    if (v === 'windows' || v === 'display') a.name = '';
+    else delete a.name;
+    if (v === 'project') a.to = 'extend';
+    else delete a.to;
     // power: hold to confirm, so a stray tap never turns the PC off
     if (opts.button && POWER.includes(v) && !opts.button.longPress) opts.button.confirm = true;
   }, { after: () => { opts.rerender(); if (opts.button) renderInspector(); } }))),
   what === 'plan' ? field('Hangi güç planı?', select(POWER_PLAN, a.plan || 'balanced', (v) => setter(a, 'plan')(v))) : null,
   hint(SYSTEM_HINT[what] || ''));
+  if (['windows', 'display', 'project'].includes(what)) systemMore(body, a, opts, what);
   if (POWER.includes(what) && opts.button && !opts.button.confirm) body.append(h('p', { class: 'hint bad', text: '⚠ Yanlışlıkla basılmasın diye aşağıdan "basılı tutulsun"u aç.' }));
 }
 
@@ -3295,6 +3369,7 @@ async function openSettings(focusOn) {
     const res = await api('POST', '/api/editor/discord/connect', { clientId: dcId.value.trim(), clientSecret: dcSecret.value.trim() });
     dcConnect.disabled = false;
     drawDiscord(res.discord || dc);
+    if (res.discord) dcNote.draw(res.discord);
     if (res.ok) {
       dcSecret.value = '';
       dcSecret.placeholder = secretHint;
@@ -3307,6 +3382,7 @@ async function openSettings(focusOn) {
     toast('Discord bağlantısı kaldırıldı');
   };
   drawDiscord(dc);
+  const dcNote = discordNotify(dc, saveSettings, () => dcConnect.click());
   const dcSec = section('Discord',
     hint('Ses kanalına girme, mikrofonu susturma ve sağırlaştırma butonları için bir kez kurulur. Discord bu komutlara sadece senin oluşturduğun bir uygulama üzerinden izin veriyor:'),
     h('ol', { class: 'steps-list' },
@@ -3320,6 +3396,7 @@ async function openSettings(focusOn) {
     field(null, h('label', { class: 'flabel', lang: 'en', text: 'Client Secret' }), dcSecret),
     row(dcConnect, dcForget),
     dcStatus,
+    dcNote.box,
     hint('Secret ve Discord izni sadece bu bilgisayarda (ayarlar.json) durur; telefona gönderilmez. Butonların çalışması için Discord uygulaması açık olmalı.'));
 
   // webhook: scripts send values, notifications and page changes to the panel
@@ -3419,8 +3496,12 @@ async function openSettings(focusOn) {
       h('label', { class: 'upload', title: 'Dışa aktarılmış bir dosyayı yükle' }, '⬆ İçe aktar', importInput),
       h('button', { class: 'ghost', text: '📂 Veri klasörü', title: S.info.dataDir || '', onclick: openDataFolder })));
 
-  body.replaceChildren(appSec, pinSec, profSec, obsSec, dcSec, hookSec, filesSec);
-  if (focusOn === 'hooks') hookSec.scrollIntoView({ block: 'start' });
+  const more = moreSettings(r, saveSettings);
+  const all = [appSec, pinSec, more.devices, profSec, more.duck, more.desk, obsSec, dcSec, more.spotify, more.steam, more.ha, hookSec, filesSec];
+  // it is a long list: a tap on a name goes there
+  body.replaceChildren(h('div', { class: 'chips set-nav' }, all.map((sec) => h('button', { class: 'chip', text: $('h3', sec).textContent.replace(/ \(.*\)$/, ''), onclick: () => sec.scrollIntoView({ block: 'start', behavior: 'smooth' }) }))), ...all);
+  const sec = typeof focusOn === 'string' && (focusOn === 'hooks' ? hookSec : more[focusOn]);
+  if (sec) sec.scrollIntoView({ block: 'start' });
   if (focusOn === 'profiles') {
     profSec.scrollIntoView({ block: 'start' });
     profName.focus();

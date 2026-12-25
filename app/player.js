@@ -46,7 +46,7 @@ class Player {
 
   playing(id) { return this.on.has(id); }
 
-  /** { id, url, volume 0-100, live: a radio stream }; settles when it is heard, or cannot be. */
+  /** { id, url, volume 0-100, live: a radio stream, device: name of the speaker ('': the default one) }; settles when it is heard, or cannot be. */
   async play(m) {
     this.stop(m.id);
     const turn = ++this.turn;

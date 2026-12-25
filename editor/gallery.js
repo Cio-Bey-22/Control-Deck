@@ -395,6 +395,9 @@ function playFields(body, a, opts) {
     field('Ses dosyası', h('input', { id: rootId(opts, 'f-file'), class: 'mono', value: a.file || '', placeholder: 'C:\\…\\alkis.mp3', style: 'width: 100%', oninput: (e) => setter(a, 'file')(e.target.value.trim().replace(/^"|"$/g, '')) }),
       canPick() ? h('label', { class: 'upload' }, '📂 Dosya seç', soundPicker(false, ([f]) => edit(() => { a.file = f.path; if (b && (!b.label || b.label === 'Ses')) b.label = f.name.slice(0, 40); }, { after: () => { renderGrid(); if (b) renderInspector(); else opts.rerender(); } }))) : null),
     field('Ses düzeyi (%)', number(a.volume || 100, 1, 100, (v) => setter(a, 'volume')(v === 100 ? undefined : v))),
+    field('Hangi aygıttan çalsın?', row(a.device ? h('span', { class: 'app-chip', text: '🔈 ' + a.device }) : h('span', { class: 'hint', text: 'Varsayılan çıkış' }),
+      h('button', { text: '🔈 Seç', onclick: () => pickDevice('output', false, (d) => edit(() => { a.device = d.name; }, { after: opts.rerender })) }),
+      a.device ? h('button', { class: 'ghost', text: '✕', title: 'Varsayılan çıkış', onclick: () => edit(() => { delete a.device; }, { after: opts.rerender }) }) : null)),
     field('Çalarken bir daha basınca', select([['restart', 'Baştan başlasın'], ['stop', 'Dursun'], ['mix', 'Üst üste çalsın']], a.again || 'restart', (v) => edit(() => { if (v === 'restart') delete a.again; else a.again = v; }))),
     hint('Ses bu bilgisayarın hoparlöründen çıkar. Discord\'dakiler duysun istiyorsan Soundpad butonunu kullan.'));
 }

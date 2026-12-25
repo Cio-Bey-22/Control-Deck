@@ -260,8 +260,9 @@ if (!app.requestSingleInstanceLock()) {
     try {
       const { createDeck } = require('../lib/deck');
       const { Player } = require('./player');
+      const { Capture } = require('./capture');
       player = new Player();
-      deck = createDeck({ dataDir: SEPARATE_DATA || undefined, player });
+      deck = createDeck({ dataDir: SEPARATE_DATA || undefined, player, capture: new Capture() });
       await deck.start();
     } catch (e) {
       dialog.showErrorBox('Control Deck başlatılamadı', e.message);

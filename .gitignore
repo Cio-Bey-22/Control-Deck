@@ -3,6 +3,7 @@ dist/
 
 # personal data: the app keeps these in %APPDATA%\Control Deck, never in the repo
 ayarlar.json
+sureler.json
 butonlar.json
 butonlar.yedek.json
 deck.log

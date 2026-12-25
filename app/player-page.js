@@ -12,7 +12,15 @@ function drop(id) {
   p.audio.load();
 }
 
-function start({ id, url, volume, live, turn }) {
+/** The speaker with this name as Windows writes it ("Kulaklık (PRO X)"); not there: the default one plays. */
+async function speaker(audio, name) {
+  const want = name.toLowerCase();
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && !['default', 'communications'].includes(d.deviceId));
+  const hit = all.find((d) => d.label.toLowerCase() === want) || all.find((d) => d.label.toLowerCase().includes(want) || (d.label && want.includes(d.label.toLowerCase())));
+  if (hit) await audio.setSinkId(hit.deviceId);
+}
+
+function start({ id, url, volume, live, turn, device }) {
   drop(id);
   const audio = new Audio();
   const p = { audio, live, tries: 0, begun: false };
@@ -33,8 +41,8 @@ function start({ id, url, volume, live, turn }) {
   audio.addEventListener('playing', () => { p.tries = 0; if (!p.begun && mine()) { p.begun = true; window.deckPlayer.tell({ id, turn, state: 'on' }); } });
   audio.addEventListener('error', fail);
   audio.addEventListener('ended', () => { if (p.live) { fail(); return; } if (mine()) { drop(id); window.deckPlayer.tell({ id, turn, state: 'end' }); } });
-  audio.src = url;
-  audio.play().catch(() => { /* "error" tells */ });
+  const go = () => { if (!mine()) return; audio.src = url; audio.play().catch(() => { /* "error" tells */ }); };
+  if (device) speaker(audio, device).catch(() => {}).then(go); else go();
 }
 
 window.deckPlayer.listen((m) => {

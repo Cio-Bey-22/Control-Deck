@@ -64,6 +64,7 @@ Düzenleyicide soldaki **Tablet ve telefon** bölümü, panele dokunulmadığın
 - **Dokunulmazsa ilk sayfaya dön:** 30 saniye ile 10 dakika arası. Bir sayfada kalınsın istiyorsan o sayfada **📌 Bu sayfada kal**'ı işaretle.
 - **Sayfalar kendiliğinden sırayla dönsün:** kimse dokunmazken **🔄 Sırayla gösterilsin** işaretli sayfalar 15 saniye ile 5 dakika arası bir sürede birbirini izler.
 - **Dokunulmazsa ekranı karart:** ekran tamamen siyaha döner. Web sayfası cihazın gerçek parlaklığını değiştiremez; ekranın hiç kapanmaması için cihazın kendi ayarı gerekir (aşağıdaki tablo).
+- **☀️ Ekran hep açık kalsın (deneysel):** sessiz, siyah küçük bir video çalarak tableti uyanık tutar; panele bir kez dokununca başlar. İşe yaramazsa cihazın kendi ayarını kullan (yukarıdaki tablo).
 - **Bilgisayar kapalıyken saat göster:** bilgisayar kapalıysa ya da uykudaysa panel saati gösterir ve bağlantıyı bekler; bilgisayar açılınca butonlar kendiliğinden geri gelir.
 
 Gece, karartma ya da saat ekranındayken ilk dokunuş sadece paneli uyandırır, altındaki butona basmaz.
@@ -136,6 +137,21 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **🚨 Acil sessiz:** bütün hoparlörleri ve mikrofonları bir seferde susturur. Tekrar basınca sadece önceden açık olanlar açılır.
 - **🎛️ Ses profilleri:** sesi istediğin gibi ayarla (hangi kulaklık, hangi mikrofon, ses seviyeleri, programların sesi), **Ayarlar → Ses profilleri**'nde bir adla kaydet (Oyun, Film, Toplantı…).
   **Ses profili** butonu hepsini tek dokunuşla geri getirir. Kapalı programlar atlanır.
+- **Ses yönlendirme** (Ses aygıtları ve program sesi bölümünde):
+  - **🔀 Program çıkışları:** her programın sesini ayrı bir aygıta gönderir (oyun kulaklıkta, müzik hoparlörde). Programa dokun, aygıtı seç. **Programı aygıta gönder** aynısını tek butonla yapar. Bazı programlar değişikliği ancak yeniden açılınca uygular.
+  - **📉 Otomatik ses kısma:** sen (ya da Discord'da biri) konuşunca seçtiğin programlar kısılır, susunca geri gelir. **Ayarlar → Otomatik ses kısma**'dan kurulur, butonla açılıp kapanır.
+  - **⚖️ Sağ-sol dengesi** ve **🎧 Bilgisayarı buradan dinle** (bilgisayarın sesi tabletten ya da telefondan gelir; ses yarım saniye kadar geriden gelebilir).
+  - Mikser ve ses çubuklarında anlık ses seviyesi ince bir çizgiyle görünür; soldaki **Tablet ve telefon** bölümünden kapatılır.
+- **📊 Ses çubukları** (spektrum): çalan sese göre oynar; çubuk, iki yana ya da dalga.
+- **🟢 Spotify:** sıradaki şarkılar, çalma listelerin ve tek bir listeyi çalan buton. Spotify Premium ve bir kez kurulum ister (**Ayarlar → Spotify**).
+- **👥 Steam arkadaşları:** kim çevrimiçi, ne oynuyor; dokununca sohbet açılır. Ücretsiz bir Steam anahtarı ister (**Ayarlar → Steam arkadaşları**).
+- **🏠 Home Assistant:** lambalar (parlaklık çubuğuyla), prizler, sensörler, sahneler; **Ev butonu** tek bir cihaz için (**Ayarlar → Home Assistant**).
+- **📹 IP kamera:** kameranın "snapshot" ya da "MJPEG" adresi; `rtsp://` için bilgisayarda [ffmpeg](https://ffmpeg.org) kurulu olmalı. **🖥️ Bilgisayar ekranı** kendi ekranını saniyede birkaç kare gösterir. İkisi de dokununca büyür.
+- **🔋 Cihaz pilleri:** dizüstü, Bluetooth cihazlar, Xbox kolu; Logitech cihazları için G HUB açık olmalı. Pilini Windows'a bildirmeyen cihazlar görünmez.
+- **⏳ Bilgisayar süresi:** bugün ve son 7 gün hangi programda ne kadar kaldığın. Kutucuğu ekleyene kadar hiçbir şey kaydedilmez; kayıt sadece bu bilgisayardadır (son 14 gün).
+- **🗂️ Akıllı yığın** (Panel bölümünde): birkaç kutucuk tek yerde. Yukarı ya da aşağı kaydırınca sıradaki gelir; müzik çalarken, zamanlayıcı sayarken ya da ses kanalındayken ilgili kutucuk kendiliğinden öne geçer.
+- **🪟 Pencere düzeni** ve **🖥️ Ekran profili** (Sistem bölümünde): açık pencereleri kaydettiğin yerlere dizer; çözünürlüğü ve yenileme hızını değiştirir. Düzenler **Ayarlar → Pencere düzenleri ve ekran**'da kaydedilir. **📺 İkinci ekranı genişlet / yinele** de burada.
+- **💬 Discord mesajları:** **Ayarlar → Discord**'dan açılırsa mesaj gelince panelde uyarı çıkar (sadece kimden geldiği ya da mesajla birlikte).
 - **Güç ve kilit** (Sistem bölümünde): **Kilitle**, **Ekranları kapat** (fare ya da bir tuşla açılır), **Uyku**, **Hazırda beklet**, **Yeniden başlat**, **Kapat**.
   **Güç planı** butonu yüksek performans ile dengeli arasında geçer; **sanal masaüstü** ve **görev görünümü** butonları da burada.
   Uyku, hazırda bekletme, yeniden başlatma ve kapatma kütüphaneden **basılı tutarak** çalışır şekilde gelir. **▶ Dene** bunlarda önce onay sorar.
@@ -152,9 +168,11 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 
 Altta **Etkinlik** şeridi basılan butonları ve hataları gösterir.
 
-### Sadece tablette, sadece telefonda
+### Sadece tablette, sadece telefonda, sadece bir cihazda
 
 Sayfa adının yanındaki **📱 Her cihazda** listesinden sayfanın nerede görüneceğini seç. Kısa kenarı 600 pikselden küçük ekranlar telefon sayılır.
+Tek bir cihaza özel sayfa için: cihaz bir kez bağlanınca **Ayarlar → Cihazlar**'da görünür. Ona bir ad ver; listede **Sadece: iPad** gibi çıkar.
+Ana ekrandaki simge ile Safari ayrı cihaz sayılır.
 
 ### 🧩 Galeri: eklentiler ve hazır tasarımlar
 
@@ -175,9 +193,13 @@ Galeridekiler incelendikten sonra eklenir: [galeri/README.md](galeri/README.md).
 |---|---|
 | Uygulama | Sürüm, Windows ile başlat, güncellemeler |
 | Telefon ve tablet bağlantısı | PIN (4–8 rakam; değişince bağlı cihazlar yeni PIN'i sorar), port (değişince uygulama yeniden başlar) |
+| Cihazlar | Bağlanan telefon ve tabletlere ad ver; sonra bir sayfayı sadece o cihazda gösterebilirsin |
 | Ses profilleri | Şu anki ses ayarlarını bir adla kaydet; uygula, güncelle, sil |
+| Otomatik ses kısma | Konuşunca hangi programlar ne kadar kısılsın |
+| Pencere düzenleri ve ekran | Pencerelerin yerlerini, çözünürlüğü ve yenileme hızını bir adla kaydet; uygula, güncelle, sil |
 | OBS Studio | WebSocket adresi ve şifresi, **Bağlantıyı dene** |
-| Discord | Discord butonları için Client ID ve Client Secret, **Bağlan** |
+| Discord | Discord butonları için Client ID ve Client Secret, **Bağlan**; mesaj uyarıları |
+| Spotify, Steam arkadaşları, Home Assistant | Bu kutucukların bağlantıları (aşağıda) |
 | Webhook | Scriptlerin panele veri göndermesi: aç / kapat, anahtar, örnek komutlar |
 | Yedekler ve dosyalar | Günlük yedekler (son 14 gün) ve geri yükleme, butonları dışa / içe aktarma, veri klasörünü açma |
 
@@ -200,6 +222,16 @@ Secret ve izin sadece bu bilgisayarda, `ayarlar.json`'da durur. Butonların çal
 Discord'un yayını (Go Live) başlatan bir komutu yok. Yayın için **OBS → Yayın başlat / durdur** butonunu kullan.
 Discord'un **Ayarlar → Tuş Atamaları**'nda bir tuş atadığın her şey (ör. ekran paylaşımı) için de **Kısayol tuşu** butonu kullanılabilir.
 
+**Mesaj gelince panelde uyarı** seçeneği Discord'dan bir izin daha ister; seçince **İzin ver**'e bas.
+
+### Spotify, Steam arkadaşları, Home Assistant
+
+- **Spotify:** [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) → **Create app**. Redirect URI olarak Ayarlar'da yazan adresi ekle (`http://127.0.0.1:7700/spotify`), **Web API**'yi işaretle. **Client ID**'yi yapıştır, **Bağlan**'a bas ve açılan sayfada izin ver. Spotify bunu sadece Premium hesaplara açıyor. Şu an çalan, sözler ve ses için bu kurulum gerekmez.
+- **Steam arkadaşları:** [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) sayfasından aldığın anahtarı yapıştır. Profilinde arkadaş listesi herkese açık olmalı.
+- **Home Assistant:** adresini (`http://192.168.1.50:8123`) ve profilinde **Güvenlik → Uzun ömürlü erişim anahtarları**'ndan oluşturduğun anahtarı yapıştır.
+
+Hepsi sadece bu bilgisayarda, `ayarlar.json`'da durur; telefona ya da tablete gönderilmez.
+
 ### Webhook (scriptler için)
 
 **Ayarlar → Webhook**'u açınca bir anahtar oluşur. Bu bilgisayardaki ya da ev ağındaki bir script, bu anahtarla panele üç şey gönderebilir. Kapalıyken bütün istekler geri çevrilir.
@@ -220,8 +252,9 @@ Her şey `%APPDATA%\Control Deck` klasöründe durur (Ayarlar → Veri klasörü
 | Dosya | Ne işe yarar |
 |---|---|
 | `butonlar.json` | Sayfalar ve butonlar |
-| `ayarlar.json` | PIN, port, OBS şifresi, Discord Client Secret ve izni, ses profilleri. **Kimseyle paylaşma** |
+| `ayarlar.json` | PIN, port, OBS şifresi, Discord Client Secret ve izni, Spotify izni, Steam ve Home Assistant anahtarları, ses profilleri, pencere düzenleri. **Kimseyle paylaşma** |
 | `kutucuklar.json` | Notlar, yapılacaklar, sayaçlar ve çalışan zamanlayıcılar |
+| `sureler.json` | Bilgisayar süresi kutucuğunun kaydı (son 14 gün) |
 | `eklentiler/` | Yüklü eklentiler, her biri bir dosya |
 | `icons/` | Yüklediğin resimler ve uygulama simgeleri |
 | `yedekler/` | Her günün ilk değişikliğinden önceki hâli |
@@ -306,9 +339,11 @@ Dosyada hata varsa (eksik virgül gibi) uygulamada ve panelde hata mesajı çık
 | `steam` | `{ "type": "steam", "account": "giris_adi" }` | Steam'i kapatıp bu hesapla (Steam giriş adı) yeniden açar |
 | `audio` | `{ "type": "audio", "do": "app", "app": "spotify", "step": -10 }` | `do`: `mic` (`"state"`: `toggle`, `on` = sustur, `off`), `output` / `input` (`"device"`: aygıtın adı ya da bir kısmı; `"device2"` de verilirse her basışta ikisi arasında geçer), `app` (`"app"`: programın dosya adı; `"step"`: -100…100 ya da `"mute"`: `toggle`, `on`, `off`), `ptt` (bas-konuş; sadece butonun kendi eylemi olabilir, iki durumlu ya da makro içinde olamaz), `panic` / `unpanic` (acil sessiz / geri al), `micsoff` / `micson` (bütün mikrofonlar ve OBS sanal kamerası / mikrofonları geri aç), `profile` (`"name"`: ses profilinin adı) |
 | `play` | `{ "type": "play", "file": "C:\\Sesler\\alkis.mp3", "volume": 80 }` | Ses dosyası çalar. `"again"`: çalarken bir daha basınca `restart` (varsayılan), `stop` ya da `mix`. `"do": "stop"` çalan bütün sesleri durdurur (radyoyu değil) |
+| `ha` | `{ "type": "ha", "entity": "light.salon" }` | Home Assistant'taki bir cihaz. `"do"`: `toggle` (varsayılan), `on`, `off` |
+| `spotify` | `{ "type": "spotify", "uri": "spotify:playlist:…" }` | Bir çalma listesini çalar (Premium) |
 | `wol` | `{ "type": "wol", "mac": "1A:2B:3C:4D:5E:6F" }` | Ağdaki bilgisayarı uyandırır. `"ip"`: isteğe bağlı yayın adresi |
 | `panel` | `{ "type": "panel", "do": "light" }` | `do`: `light` (beyaz ışık, `"min"`: en fazla kaç dakika), `overview` (bütün sayfalar), `dark` (karart) |
-| `system` | `{ "type": "system", "do": "lock" }` | `do`: `lock` (kilitle), `screenoff` (ekranları kapat), `sleep` (uyku), `hibernate` (hazırda beklet), `restart` (yeniden başlat), `shutdown` (kapat); bu dördüne `"confirm": true` vermek iyi olur. `plan` güç planını değiştirir (`"plan"`: `high`, `balanced`, `saver`) |
+| `system` | `{ "type": "system", "do": "lock" }` | `do`: `lock` (kilitle), `screenoff` (ekranları kapat), `sleep` (uyku), `hibernate` (hazırda beklet), `restart` (yeniden başlat), `shutdown` (kapat); bu dördüne `"confirm": true` vermek iyi olur. `plan` güç planını değiştirir (`"plan"`: `high`, `balanced`, `saver`). `windows` / `display` + `"name"`: kayıtlı pencere düzeni / ekran profili. `project` + `"to"`: `extend`, `clone`, `internal`, `external` |
 
 #### Yeni kutucukların ayarları
 
@@ -324,6 +359,11 @@ Ayarlar butonun `opt` alanında durur; hepsini düzenleyiciden seçmek daha kola
 | `trackpad`, `keyboard`, `clips`, `procs`, `bright` | fare: `speed` (1–5), `natural`; pano: `paste`; programlar: `"sort": "mem"` |
 | `radio`, `addon` | `"stations": [{ "name": "Joy", "url": "https://…" }]`; `"addon": "zar"`, `"id"`, `"set"` (eklentinin ayarları) |
 | `cmd`, `msleep`, `push`, `inbox` | `"command", `every`, `size`; `presets`; `"key"`, `unit` |
+| `stack` | `"mode"`: `smart`, `rotate`, `hand`; `every`. Kutucuklar `opt`'ta değil, butonun `items` listesinde: `[{ "widget": "clock" }, { "widget": "media" }]` (en çok 8) |
+| `screen`, `camera` | `"screen": 1` (0: hepsi), `"q": "s"`; `"url"`, `"fit": "contain"`, `title` |
+| `spectrum`, `battery`, `usage` | `"look"`: `mirror`, `wave`, `color`; `low`; `"show": "week"` |
+| `spotify`, `ha` | `"show": "lists"`; `"list": [{ "id": "light.salon", "name": "Salon" }]` |
+| `routes`, `balance`, `listen`, `friends` | ayarı yok |
 
 #### Tuş adları (`keys` için)
 
@@ -343,11 +383,13 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 - Sunucu sadece ev ağından (192.168.x.x, 10.x.x.x vb.) gelen bağlantıları kabul eder, internetten gelenleri reddeder.
 - İnternete sadece şunlar için çıkılır: güncelleme denetimi (GitHub), kapağı bilgisayarda olmayan oyunların kapağı, Discord profil resimleri ve eklediğin kutucuklar:
   **Galeri** penceresi (GitHub), **İnternet radyosu** (radio-browser.info'da arama, radyonun kendi yayını), eklentilerin izinli siteleri,
-  **Şarkı sözleri** (LRCLIB), **Hava durumu** ve şehir arama (Open-Meteo; seçtiğin şehrin yeri gönderilir), **Döviz** (Frankfurter, CoinGecko), **Haberler** (yazdığın adres).
+  **Şarkı sözleri** (LRCLIB), **Hava durumu** ve şehir arama (Open-Meteo; seçtiğin şehrin yeri gönderilir), **Döviz** (Frankfurter, CoinGecko), **Haberler** (yazdığın adres), kurduysan **Spotify** ve **Steam arkadaşları**.
 - PIN 5 kez yanlış girilirse o cihaz 1 dakika bekletilir.
 - Telefon ya da tablet komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
 - **Dokunmatik fare** ve **Klavye** kutucuklarını eklersen durum değişir: PIN'i bilen bir cihaz bilgisayarı fare ve klavyeyle kullanabilir. **Pano geçmişi** de kopyaladığın metinleri panelde gösterir.
+  **Bilgisayar ekranı**, **Bilgisayarı buradan dinle** ve **IP kamera** kutucukları da öyle: PIN'i bilen bir cihaz ekranını görür, sesini duyar. Kameranın şifresi cihaza gönderilmez.
   Bu kutucuklar hiçbir sayfada yoksa sunucu bu istekleri kabul etmez.
+- Wi-Fi'daki trafik şifreli değildir (`http`): bu kutucukları güvenmediğin bir ağda kullanma.
 - **Eklentiler** kilitli bir çerçevede çalışır: paneli, butonlarını, PIN'ini ve dosyalarını göremez, bilgisayarda bir şey çalıştıramaz. İnternete kendisi çıkamaz; sadece dosyasında yazan
   ve kurarken gördüğün `https` adreslerine, bilgisayar üzerinden sorabilir.
 - Galeriden ya da dosyadan gelen bir **tasarım**, sen işaretlemeden komut çalıştıran, program açan ya da yazı yazan bir buton getiremez.
@@ -366,7 +408,7 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 | "Hazırda bekletme bu bilgisayarda kapalı" | Komut İstemi'ni yönetici olarak aç: `powercfg /hibernate on` |
 | Bas-konuş bıraktıktan sonra mikrofon açık kaldı | Olmaması gerekir: bağlantı koparsa 3 saniyede kendiliğinden kapanır. Kalırsa butona bir kez daha basılı tutup bırak |
 | Ses profili "aygıt bulunamadı" diyor | Profili kaydederken takılı olan kulaklık ya da mikrofon şu an takılı değil. Takıp yeniden uygula ya da profili **⟳ Güncelle** |
-| Yeni sürümün özellikleri iPad'de ya da telefonda görünmüyor | Panel kendini yeniler, Safari'den bir şey güncellemek gerekmez. Yeni kutucukları önce bilgisayardaki düzenleyiciden bir kareye eklemelisin. Yine de eski görünürse ana ekrandaki **Deck** uygulamasını kapatıp aç |
+| Yeni sürümün özellikleri iPad'de ya da telefonda görünmüyor | Panel kendini yeniler, Safari'den bir şey güncellemek gerekmez. Yeni kutucukları önce bilgisayardaki düzenleyiciden bir kareye eklemelisin. Yine de eski görünürse ya da kutucuklar boş kalırsa (1.3'ten eski, hiç kapatılmamış bir sayfa kendini yenileyemez) ana ekrandaki **Deck** uygulamasını tamamen kapatıp aç (iPad'de ana ekran düğmesine iki kez bas, Deck'i yukarı kaydır). Yine eskiyse simgeyi sil, adresi Safari'de açıp ana ekrana yeniden ekle: iPad eski sayfayı saklamış olabilir. Butonların silinmez |
 | Zamanlayıcı bitince ses çıkmıyor | Tarayıcılar, sayfaya en az bir kez dokunulmadan ses çalmaz. iPhone / iPad sessizdeyse de ses çıkmaz |
 | Radyo "Yayın açılamadı" diyor | O radyonun adresi değişmiş ya da kapalı olabilir; kutucuğun ayarlarından yeniden ara. `.m3u8` yayınları çalmaz |
 | Panel bir eklentiden sonra dondu | Eklentinin kodunda hata var. Kutucuğu bilgisayardaki düzenleyiciden sil, sonra paneli kapatıp aç |
@@ -424,6 +466,10 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `lib/tiles-daily.js` + `public/daily.js` | Günlük kutucuklar: hava, zamanlayıcı, not, takvim, vakitler (`lib/prayer.js`), döviz, haber, fotoğraf |
 | `lib/tiles-pc.js` + `public/pc.js` | Fare, klavye, pano, programlar, parlaklık, komut çıktısı, script kutucukları |
 | `lib/tiles-extra.js` + `public/extra.js` | Eklenti ve radyo kutucukları |
+| `lib/tiles-more.js` + `public/more.js` | Yığın, program çıkışları, denge, dinleme, spektrum, ekran, kamera, piller, bilgisayar süresi, Spotify, Steam arkadaşları, Home Assistant |
+| `app/capture.js` | Bilgisayarın ekranını ve sesini gizli bir pencereden okur (sadece istenince) |
+| `lib/duck.js`, `lib/desk.js`, `lib/usage.js`, `lib/battery.js` | Otomatik ses kısma; pencere düzenleri ve ekran profilleri; bilgisayar süresi; piller |
+| `lib/camera.js`, `lib/spotify.js`, `lib/steamfriends.js`, `lib/homeassistant.js` | O bağlantıların kendisi |
 | `lib/addons.js` | Eklenti dosyaları: denetim, kilitli çerçevenin sayfası, izinli sitelere sorma |
 | `lib/share.js`, `lib/gallery.js` | Tasarım paylaşma (kişisel bilgileri çıkarma, gelen dosyayı denetleme); galeri listesi |
 | `lib/store.js` | Not, liste, sayaç ve zamanlayıcıların `kutucuklar.json` dosyası |
@@ -437,4 +483,4 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `public/` | Telefonda ve tablette açılan panel (iPad mini 2'deki Safari 12 ile de çalışsın diye düz JavaScript) |
 | `varsayilan-butonlar.json` | İlk kurulumda gelen örnek butonlar |
 | `galeri/` | Uygulamadaki galeride görünen tasarımlar ve eklentiler |
-| `scripts/` | Simge üretme, sürüm yayımlama ve galeri denetimi (`node scripts/galeri.js`) |
+| `scripts/` | Simge ve `public/awake.js` üretme, sürüm yayımlama ve galeri denetimi (`node scripts/galeri.js`) |

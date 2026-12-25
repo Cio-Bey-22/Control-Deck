@@ -44,7 +44,7 @@
 
   var latest = null;
   var hist = { cpu: [], ram: [], gpu: [], down: [] };
-  var live = { media: null, voice: null, mixer: null, meter: null }; // what's playing, my Discord voice channel, sound
+  var live = { media: null, voice: null, mixer: null, meter: null, levels: null }; // what's playing, my Discord voice channel, sound
   var coverBase = '/api/cover?';
 
   // ---------- layout: which squares each button covers ----------
@@ -381,6 +381,33 @@
     return s;
   }
 
+  /** A thin line at the edge of a slider: how loud it is right now. */
+  function levelLine(s) { s.lvl = div('lvl', s); s.lvl.now = 0; return s; }
+
+  function showLevel(s, v) {
+    if (!s.lvl || s.lvl.now === v) return;
+    s.lvl.now = v;
+    var vertical = (' ' + s.className + ' ').indexOf(' v ') >= 0;
+    var t = vertical ? 'scaleY(' + v / 100 + ')' : 'scaleX(' + v / 100 + ')';
+    s.lvl.style.webkitTransform = t;
+    s.lvl.style.transform = t;
+  }
+
+  /** The lines of every volume and mixer tile (five times a second while something is heard). */
+  function refreshLevels(root) {
+    var L = live.levels || { out: {}, app: {} }, m = live.mixer;
+    if (!m) return;
+    var main = findDefault(m.outputs), i, k;
+    var master = main ? L.out[main.id] || 0 : 0;
+    var list = (root || document).querySelectorAll('.wdg-volume');
+    for (i = 0; i < list.length; i++) {
+      var w = list[i], b = w.deckButton, d = b.target === 'device' ? findDev(m.outputs, b.devId || b.id, b.device) : null;
+      showLevel(w.sld, b.target === 'app' ? L.app[String(b.app || '').toLowerCase()] || 0 : b.target === 'device' ? (d ? L.out[d.id] || 0 : 0) : master);
+    }
+    list = (root || document).querySelectorAll('.wdg-mixer');
+    for (i = 0; i < list.length; i++) for (k in list[i].rowMap) showLevel(list[i].rowMap[k].sld, k === 'master' ? master : L.app[k.slice(4)] || 0);
+  }
+
   /** Shows a slider at v percent. */
   function showSlider(s, v) {
     s.value = v;
@@ -410,7 +437,7 @@
     var w = div('wdg ctl wdg-' + b.widget);
     w.deckButton = b;
     if (b.widget === 'volume') {
-      w.sld = slider(w, 'vol', 'whole v');
+      w.sld = levelLine(slider(w, 'vol', 'whole v'));
       head(w, b);
       w.mute = ctl(div('mbtn', w), 'mute', 'vol');
       w.val = div('wdg-val', w);
@@ -512,7 +539,7 @@
     }
     syncRows(w, items, function (it) {
       var row = div('mix-row');
-      row.sld = slider(row, it.k, 'h');
+      row.sld = levelLine(slider(row, it.k, 'h'));
       var t = div('sld-txt', row.sld);
       row.name = document.createElement('span');
       t.appendChild(row.name);
@@ -594,13 +621,15 @@
     for (var i = 0; i < list.length; i++) if (list[i].meter) drawMeter(list[i]);
   }
 
-  /** The inside of an info tile; draw() fills in the numbers. tk: under which key its data comes (the app's editor). */
-  function create(b, tk) {
+  /** The inside of an info tile; draw() fills in the numbers. tk: under which key its data comes (the app's editor);
+   *  subKey: (n) -> the same for the n-th tile of a stack. */
+  function create(b, tk, subKey) {
     var def = EXT[b.widget];
     if (def) {
       var x = div('wdg ext wdg-' + b.widget + (def.ctl ? ' ctl' : ''));
       x.deckButton = b;
       x.tk = tk || b.tk || '';
+      x.subKey = subKey;
       def.create(x, b, optOf(b));
       draw(x);
       return x;
@@ -845,6 +874,7 @@
   /** Redraws only the tiles of one kind ('media', 'voice', or 'mixer' for every sound tile, 'meter' for the microphone's level). */
   function refreshKind(root, kind) {
     if (kind === 'meter') { refreshMeter(root); return; }
+    if (kind === 'levels') { refreshLevels(root); return; }
     var list = (root || document).querySelectorAll(kind === 'mixer' ? '.wdg.ctl' : '.wdg-' + kind);
     for (var i = 0; i < list.length; i++) {
       var b = list[i].deckButton;
@@ -908,7 +938,7 @@
     titleOf: titleOf, setLive: setLive, setCoverBase: setCoverBase, refreshKind: refreshKind,
     showSlider: showSlider, holdSlider: holdSlider, dateText: dateText,
     CTL: CTL, EXT: EXT, GROUPS: GROUPS, register: register, setTile: setTile, setTiles: setTiles, refreshTile: refreshTile,
-    setClock: setClock,
+    setClock: setClock, optOf: optOf,
     dataOf: function (w) { return tileData[w.tk]; },
     look: look,
     // for tiles.js
@@ -918,6 +948,7 @@
       coverUrl: function (k) { return coverBase + 'k=' + k; },
       addonUrl: function (tk) { return coverBase.replace('/cover?', '/addon?') + 'k=' + encodeURIComponent(tk); },
       stats: function () { return latest; },
+      route: function (name) { return coverBase.replace('/cover?', '/' + name + '?'); }, // /api/<name>? with the PIN token
       photoUrl: function (tk, n) { return coverBase.replace('/cover?', '/photo?') + 'k=' + encodeURIComponent(tk) + '&n=' + n; }, DAYS: DAYS, MONTHS: MONTHS
     }
   };
