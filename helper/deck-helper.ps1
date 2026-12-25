@@ -1329,6 +1329,225 @@ public static class DeckDesk {
         } finally { if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old); }
     }
 
+    // ---- one program on the tablet: finding its window, parking it beside the screen, taps and typing ----
+
+    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT mon; public RECT work; public uint flags; }
+    [StructLayout(LayoutKind.Sequential)] struct GUITHREAD { public int cbSize; public int flags; public IntPtr active, focus, capture, menu, move, caret; public RECT rc; }
+    delegate bool MonProc(IntPtr mon, IntPtr dc, IntPtr rc, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonProc cb, IntPtr l);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO mi);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr w, uint flags);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr w);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr w);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "PostMessageW")] static extern bool PostMessageW(IntPtr w, uint msg, IntPtr wp, IntPtr lp);
+    [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr w, ref POINT p);
+    [DllImport("user32.dll")] static extern IntPtr ChildWindowFromPointEx(IntPtr w, POINT p, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr w, uint flags);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint tid, ref GUITHREAD g);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmRect(IntPtr w, int attr, out RECT r, int size);
+
+    static T Real<T>(Func<T> f) { // in real pixels, whatever the scaling of each monitor
+        IntPtr old = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try { return f(); } finally { if (old != IntPtr.Zero) SetThreadDpiAwarenessContext(old); }
+    }
+
+    /** A window without its invisible edges: what a picture of it shows. */
+    static RECT Seen(IntPtr w) {
+        RECT r;
+        if (DwmRect(w, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0 || r.R <= r.L) GetWindowRect(w, out r);
+        return r;
+    }
+
+    static IntPtr Alive(long h) {
+        IntPtr w = (IntPtr)h;
+        if (h == 0 || !IsWindow(w)) throw new Exception("no-window");
+        return w;
+    }
+
+    /** The window of a program: the one from last time while it is there, else the one in front that is not minimized. "null": not open. */
+    public static string Find(string exe, long known) {
+        return Real<string>(delegate {
+            Win best = null; bool bestMin = true;
+            foreach (Win w in List()) {
+                if (!string.Equals(w.Exe, exe, StringComparison.OrdinalIgnoreCase)) continue;
+                bool min = IsIconic(w.H);
+                if ((long)w.H == known) { best = w; bestMin = min; break; }
+                if (best == null || (bestMin && !min)) { best = w; bestMin = min; }
+            }
+            if (best == null) return "null";
+            RECT r = Seen(best.H);
+            return "{\"h\":" + (long)best.H + ",\"title\":" + Q(best.Title) + ",\"min\":" + (bestMin ? "true" : "false") + ",\"w\":" + (r.R - r.L) + ",\"hh\":" + (r.B - r.T) + "}";
+        });
+    }
+
+    public static void Wake(long h) { IntPtr w = Alive(h); if (IsIconic(w)) ShowWindowAsync(w, 4); }
+
+    /** The corner a window hides behind: the top left one of the leftmost monitor. */
+    static POINT Corner() {
+        POINT c = new POINT(); bool any = false;
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate (IntPtr m, IntPtr dc, IntPtr rc, IntPtr l) {
+            MONITORINFO mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+            if (GetMonitorInfo(m, ref mi) && (!any || mi.mon.L < c.X)) { c.X = mi.mon.L; c.Y = mi.mon.T; any = true; }
+            return true;
+        }, IntPtr.Zero);
+        return c;
+    }
+
+    /** Parks a window beside the screen, as big as the tablet's (wide x high at 100 %). One pixel of its invisible edge
+     *  stays on the screen, above everything: a browser or Discord stops drawing when nothing of it can be seen.
+     *  Returns how it was, for Back: { show, n: [normal place], r: [place on the screen], top, at: [x, y] of the parked corner }. */
+    public static string Away(long h, int wide, int high) {
+        return Real<string>(delegate {
+            IntPtr w = Alive(h);
+            PLACEMENT p = new PLACEMENT(); p.length = Marshal.SizeOf(typeof(PLACEMENT));
+            RECT r;
+            if (!GetWindowPlacement(w, ref p) || !GetWindowRect(w, out r)) throw new Exception("no-window");
+            bool top = (GetWindowLong(w, -20) & 8) != 0;
+            string was = "\"show\":" + p.showCmd + ",\"n\":[" + p.normal.L + "," + p.normal.T + "," + p.normal.R + "," + p.normal.B + "],\"r\":[" + r.L + "," + r.T + "," + r.R + "," + r.B + "],\"top\":" + (top ? "true" : "false");
+            if (p.showCmd != 1) { p.flags = 0; p.showCmd = 4; SetWindowPlacement(w, ref p); System.Threading.Thread.Sleep(120); }
+            POINT c = Corner();
+            double k = GetDpiForWindow(w) / 96.0; if (k < 1) k = 1;
+            RECT o, s;
+            GetWindowRect(w, out o); s = Seen(w);
+            int cx = (int)(wide * k) + (o.R - o.L) - (s.R - s.L), cy = (int)(high * k) + (o.B - o.T) - (s.B - s.T);
+            if (!SetWindowPos(w, (IntPtr)(-1), c.X - cx + 1, c.Y - cy + 1, cx, cy, 0x10)) throw new Exception("no-move"); // a program that runs as administrator
+            GetWindowRect(w, out o);
+            if (o.R != c.X + 1 || o.B != c.Y + 1) SetWindowPos(w, (IntPtr)(-1), c.X + 1 - (o.R - o.L), c.Y + 1 - (o.B - o.T), 0, 0, 0x11); // it has a smallest size of its own
+            GetWindowRect(w, out o);
+            return "{" + was + ",\"at\":[" + o.R + "," + o.B + "]}";
+        });
+    }
+
+    /** Brings a parked window back to where it was, under the window in front. One that somebody moved meanwhile only stops being on top. */
+    public static bool Back(long h, int show, int[] n, int[] r, bool top, int[] at) {
+        return Real<bool>(delegate {
+            IntPtr w = (IntPtr)h;
+            if (!IsWindow(w)) return false;
+            IntPtr front = GetForegroundWindow();
+            RECT now;
+            GetWindowRect(w, out now);
+            if (!top) SetWindowPos(w, (IntPtr)(-2), 0, 0, 0, 0, 0x13);
+            if (!IsIconic(w) && (Math.Abs(now.R - at[0]) > 2 || Math.Abs(now.B - at[1]) > 2)) return false;
+            PLACEMENT p = new PLACEMENT(); p.length = Marshal.SizeOf(typeof(PLACEMENT));
+            GetWindowPlacement(w, ref p);
+            p.normal.L = n[0]; p.normal.T = n[1]; p.normal.R = n[2]; p.normal.B = n[3];
+            p.flags = 0;
+            p.showCmd = show == 2 ? 7 : show == 3 ? 3 : 4;
+            SetWindowPlacement(w, ref p);
+            if (show != 2 && show != 3) SetWindowPos(w, IntPtr.Zero, r[0], r[1], r[2] - r[0], r[3] - r[1], 0x14);
+            if (front != IntPtr.Zero && front != w) {
+                if (!top) SetWindowPos(w, front, 0, 0, 0, 0, 0x13);
+                if (GetForegroundWindow() == w) Front(front);
+            }
+            return true;
+        });
+    }
+
+    static void Front(IntPtr w) {
+        if (GetForegroundWindow() == w) return;
+        uint pid, me = GetCurrentThreadId(), his = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        bool tied = his != 0 && his != me && AttachThreadInput(me, his, true); // Windows lets only the program in front hand the place on
+        SetForegroundWindow(w);
+        if (tied) AttachThreadInput(me, his, false);
+    }
+
+    /** A game or a film over a whole monitor. */
+    static bool Whole(IntPtr w) {
+        if (w == IntPtr.Zero) return false;
+        string c = ClassOf(w);
+        if (c == "Progman" || c == "WorkerW") return false;
+        MONITORINFO mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        RECT r;
+        return GetWindowRect(w, out r) && GetMonitorInfo(MonitorFromWindow(w, 2), ref mi) && r.L <= mi.mon.L && r.T <= mi.mon.T && r.R >= mi.mon.R && r.B >= mi.mon.B && (GetWindowLong(w, -16) & 0xC00000) != 0xC00000;
+    }
+
+    static void GiveBack(IntPtr front, IntPtr w) {
+        if (front == w || !Whole(front)) return;
+        System.Threading.Thread.Sleep(120);
+        if (GetForegroundWindow() != front) Front(front);
+    }
+
+    static IntPtr At(int x, int y) { return (IntPtr)(int)(((uint)(ushort)(short)y << 16) | (ushort)(short)x); }
+
+    static void Clicks(string what, int delta) {
+        if (what == "wheel") { mouse_event(0x0800, 0, 0, delta, UIntPtr.Zero); return; }
+        bool right = what == "rtap";
+        mouse_event(right ? 8u : 2u, 0, 0, 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(30);
+        mouse_event(right ? 16u : 4u, 0, 0, 0, UIntPtr.Zero);
+    }
+
+    /** A finger on the picture of a window. x, y: where, 0..1 of its width and height; roll: how far a drag went, in heights.
+     *  mouse: with the real mouse, which comes back afterwards; else the window gets the click by itself, even beside the screen. */
+    public static void Tap(long h, string what, double x, double y, double roll, bool mouse) {
+        Real<bool>(delegate {
+            IntPtr w = Alive(h);
+            if (IsIconic(w)) throw new Exception("minimized");
+            RECT s = Seen(w);
+            POINT p; p.X = s.L + (int)(x * (s.R - s.L - 1)); p.Y = s.T + (int)(y * (s.B - s.T - 1));
+            int delta = (int)Math.Round(roll * (s.B - s.T) * 1.2);
+            IntPtr front = GetForegroundWindow();
+            if (mouse) {
+                Front(w);
+                System.Threading.Thread.Sleep(30);
+                if (GetAncestor(WindowFromPoint(p), 2) != w) throw new Exception("covered");
+                POINT was; GetCursorPos(out was);
+                SetCursorPos(p.X, p.Y);
+                Clicks(what, delta);
+                System.Threading.Thread.Sleep(20);
+                SetCursorPos(was.X, was.Y);
+            } else {
+                IntPtr t = w; // the control under the finger; browsers and the like do that themselves
+                string cls = ClassOf(w);
+                if (!cls.StartsWith("Chrome_WidgetWin") && !cls.StartsWith("Mozilla")) for (int i = 0; i < 12; i++) {
+                    POINT q = p; ScreenToClient(t, ref q);
+                    IntPtr c = ChildWindowFromPointEx(t, q, 7);
+                    if (c == IntPtr.Zero || c == t) break;
+                    t = c;
+                }
+                POINT k = p; ScreenToClient(t, ref k);
+                IntPtr at = At(k.X, k.Y);
+                if (what == "wheel") { PostMessageW(t, 0x20A, (IntPtr)(int)((uint)(ushort)(short)Math.Max(-32000, Math.Min(32000, delta)) << 16), At(p.X, p.Y)); return true; }
+                bool right = what == "rtap";
+                PostMessageW(t, 0x200, IntPtr.Zero, at);
+                PostMessageW(t, right ? 0x204u : 0x201u, (IntPtr)(right ? 2 : 1), at);
+                System.Threading.Thread.Sleep(40);
+                PostMessageW(t, right ? 0x205u : 0x202u, IntPtr.Zero, at);
+            }
+            if (what != "wheel") GiveBack(front, w);
+            return true;
+        });
+    }
+
+    /** The same on a whole monitor: always the real mouse, which stays there. */
+    public static void Point(string what, int x, int y, int delta) {
+        Real<bool>(delegate { SetCursorPos(x, y); Clicks(what, delta); return true; });
+    }
+
+    /** Types into the field of a window that was tapped last. The letters go to that window only, never to the program in front. */
+    public static void Type(long h, string text, bool enter) {
+        IntPtr w = Alive(h), front = GetForegroundWindow();
+        uint pid, tid = GetWindowThreadProcessId(w, out pid);
+        if (front != w) { Front(w); System.Threading.Thread.Sleep(120); } // a browser takes letters only while it is in front
+        GUITHREAD g = new GUITHREAD(); g.cbSize = Marshal.SizeOf(typeof(GUITHREAD));
+        IntPtr t = GetGUIThreadInfo(tid, ref g) && g.focus != IntPtr.Zero ? g.focus : w;
+        foreach (char c in text) PostMessageW(t, 0x102, (IntPtr)(c == '\n' || c == '\r' || c == '\t' ? ' ' : c), (IntPtr)1);
+        if (enter) {
+            System.Threading.Thread.Sleep(30);
+            PostMessageW(t, 0x100, (IntPtr)13, (IntPtr)0x001C0001);
+            PostMessageW(t, 0x101, (IntPtr)13, (IntPtr)unchecked((int)0xC01C0001));
+        }
+        GiveBack(front, w);
+    }
+
     // ---- display modes ----
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct DISPLAY_DEVICE {
@@ -1738,6 +1957,13 @@ while ($true) {
                         $out = [string][DeckDesk]::SetDisplays([string[]]@($m.list | ForEach-Object { [string]$_.dev }), $v.ToArray())
                     }
                     'project' { [DeckDesk]::Project([string]$m.to, [bool]$m.test) }
+                    'find' { $out = [DeckDesk]::Find([string]$m.exe, [long]$m.h) }
+                    'wake' { [DeckDesk]::Wake([long]$m.h) }
+                    'away' { $out = [DeckDesk]::Away([long]$m.h, [int]$m.w, [int]$m.hh) }
+                    'back' { [void][DeckDesk]::Back([long]$m.h, [int]$m.show, [int[]]@($m.n), [int[]]@($m.r), [bool]$m.top, [int[]]@($m.at)) }
+                    'tap' { [DeckDesk]::Tap([long]$m.h, [string]$m.what, [double]$m.x, [double]$m.y, [double]$m.roll, [bool]$m.mouse) }
+                    'point' { [DeckDesk]::Point([string]$m.what, [int]$m.x, [int]$m.y, [int]$m.delta) }
+                    'type' { [DeckDesk]::Type([long]$m.h, [string]$m.text, [bool]$m.enter) }
                     default { throw "unknown desk command: $($m.op)" }
                 }
             }

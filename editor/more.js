@@ -9,7 +9,7 @@ Object.assign(WIDGET_HINT, {
   routes: 'Her programın sesini ayrı bir aygıta gönderir: oyun kulaklıkta, müzik hoparlörde. Programa dokun, aygıtı seç. Bazı programlar değişikliği ancak yeniden açılınca uygular.',
   listen: 'Bilgisayarın sesi bu tabletten ya da telefondan gelir (hoparlöründen ya da takılı kulaklıktan). Ses yarım saniye kadar geriden gelebilir. Ekran kilitlenirse durur.',
   spectrum: 'Bilgisayarda çalan sese göre oynayan çubuklar. Sadece ekranda göründükçe çalışır.',
-  screen: 'Bilgisayarın ekranı, saniyede birkaç kare. Dokununca büyür. PIN\'i bilen ve bu kutucuğu gören herkes ekranını görür.',
+  screen: 'Bilgisayarın ekranı ya da tek bir program, saniyede birkaç kare. Dokununca büyür. PIN\'i bilen ve bu kutucuğu gören herkes ekranını görür.',
   camera: 'Evdeki bir IP kamera. Görüntüyü bu bilgisayar alır, kameranın şifresi tablete gönderilmez. Dokununca büyür.',
   battery: 'Pilini Windows\'a bildiren cihazlar: dizüstü, Bluetooth kulaklık ve fare, Xbox kolu; Logitech cihazları için G HUB açık olmalı. Bazı kablosuz cihazlar pilini sadece kendi programına söyler.',
   usage: 'Bilgisayar başında geçen süre ve en çok kullandığın programlar. Sadece bu bilgisayarda tutulur (son 14 gün); 5 dakika dokunmazsan sayılmaz. Bu kutucuk paneldeyken çalışır, kaldırınca sayma durur.',
@@ -57,15 +57,38 @@ Object.assign(TILE_FIELDS, {
       field('Rengi', row(h('input', { type: 'color', value: o.color || '#3dd68c', oninput: (e) => set('color', e.target.value, renderGrid) }), o.color ? h('button', { class: 'ghost', text: 'Varsayılan', onclick: () => set('color', undefined) }) : null)));
   },
 
-  screen(body, o, set) {
+  screen(body, o, set, b, rerender, inStack) {
+    const one = o.app !== undefined; // '': "one program" was picked, but not yet which
+    const change = (patch) => edit(() => {
+      b.opt = Object.assign({}, b.opt, patch);
+      for (const k of Object.keys(b.opt)) if (b.opt[k] === undefined) delete b.opt[k];
+      if (!Object.keys(b.opt).length) delete b.opt;
+    }, { after: rerender });
+    const pick = () => pickWindow((exe) => change({ app: exe }));
+    body.append(field('Ne görünsün?', seg([[false, 'Bütün ekran'], [true, 'Tek program']], one, (v) => change(v ? { app: '', touch: 'bg', away: true, open: inStack ? undefined : true, screen: undefined } : { app: undefined, away: undefined, touch: undefined }))));
+    if (one) {
+      body.append(field('Hangi program?', row(
+        o.app ? h('span', { class: 'app-chip', text: '🪟 ' + o.app }) : h('span', { class: 'hint', text: 'Seçilmedi' }),
+        h('button', { id: 'pick-window', text: o.app ? 'Değiştir' : '🪟 Açık programlardan seç', onclick: pick })), hint('Program bilgisayarda açık olmalı; kapanıp açılınca kutucuk onu kendisi bulur. Birkaç penceresi varsa en son kullandığın gösterilir.')),
+      check('📲 İkinci ekran gibi: pencere sadece tablette dursun', o.away === true, (v) => set('away', v || undefined)),
+      hint('Sayfaya geçince pencere monitörden çekilip tabletin boyuna gelir, monitörün boş kalır. Sayfadan çıktıktan 1 dakika sonra ya da "Bilgisayara geri ver" deyince eski yerine döner.'),
+      check('👆 Dokunarak kullan', !!o.touch, (v) => set('touch', v ? 'bg' : undefined)));
+      if (o.touch) {
+        body.append(h('div', { class: 'sub-opts' },
+          seg([['bg', 'Fareye dokunmadan'], ['mouse', 'Gerçek fareyle']], o.touch, (v) => set('touch', v)),
+          hint('Dokun: tıkla. Sürükle: kaydır. Uzun bas: sağ tık. Sağ kenardaki düğmeden yazı yazılır. "Fareye dokunmadan" tarayıcı, Discord ve Spotify gibi programlarda çalışır; program tepki vermezse "Gerçek fareyle"yi seç (pencere öne gelir, ikinci ekran kapalıyken çalışır).')));
+      }
+    }
     const list = select([['0', 'Hepsi (panelde düğmeyle değişir)'], ['1', '1. ekran']], '0', (v) => set('screen', Number(v) || undefined));
     api('GET', '/api/editor/screens').then((r) => {
       const n = Math.max(r.n || 1, o.screen || 1);
       list.replaceChildren(h('option', { value: '0', text: n > 1 ? 'Hepsi (panelde düğmeyle değişir)' : 'Bilgisayarın ekranı' }), ...(n > 1 ? Array.from({ length: n }, (_, i) => h('option', { value: String(i + 1), text: `${i + 1}. ekran` })) : []));
       list.value = String(o.screen || 0);
     });
-    body.append(field('Hangi ekran?', list),
-      field('Görüntü', seg([['s', 'Hafif'], ['m', 'Normal'], ['l', 'Keskin']], o.q || 'm', (v) => set('q', v === 'm' ? undefined : v)), hint('Eski bir tablette takılıyorsa "Hafif" seç.')));
+    if (!one) body.append(field('Hangi ekran?', list), check('👆 Dokunarak kullan', !!o.touch, (v) => set('touch', v ? 'mouse' : undefined)), hint('Tam ekrandayken dokunduğun yere bilgisayarın faresi tıklar; sürüklemek kaydırır.'));
+    body.append(field('Görüntü', seg([['s', 'Hafif'], ['m', 'Normal'], ['l', 'Keskin']], o.q || 'm', (v) => set('q', v === 'm' ? undefined : v)), hint('Eski bir tablette takılıyorsa "Hafif" seç.')),
+      field('Yerleşim', seg([['contain', 'Tamamı görünsün'], ['cover', 'Kutucuğu doldursun']], o.fit || 'contain', (v) => set('fit', v === 'contain' ? undefined : v)), hint('"Doldursun" siyah boşlukları kapatır ama ekranın kenarlarını keser.')));
+    if (!inStack) body.append(check('Sayfa açılınca tam ekran olsun', o.open === true, (v) => set('open', v || undefined)), hint('Bu sayfaya geçince görüntü tabletin bütün ekranını kaplar; dokununca (dokunarak kullanıyorsan sağ kenardaki ✕ ile) butonlara dönersin. Kapalıyken de kutucuğa dokunmak tam ekran yapar.'));
   },
 
   camera(body, o, set, b) {

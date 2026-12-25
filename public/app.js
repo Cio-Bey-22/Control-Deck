@@ -1005,6 +1005,7 @@
       var to = whereIs(w);
       return api('POST', '/api/control', { v: to.v, page: to.page, index: to.index, sub: to.sub, op: op, key: '', value: value }, 20000);
     },
+    write: function (o, done) { ask(o, done); }, // the text box
     seen: function () { return !state.rest && $('login').hidden; }, // the buttons are on the screen
     awake: function () { state.lastTouch = Date.now(); },
     tick: function () { state.lastTouch = Date.now(); unlockAudio(); tick(); },

@@ -353,7 +353,8 @@
   // ---------- moving pictures: the PC's screen and IP cameras ----------
 
   var me = Math.random().toString(36).slice(2, 10); // so the PC knows which picture this page got last
-  var big = null; // { box, img, w }: one of them over the whole screen
+  var big = null; // { box, img, w, home }: one of them over the whole screen; home: its button that brings the window back
+  var opened = ''; // the tile that opened itself: once per visit to its page, so closing it by hand keeps it closed
 
   function picStop(w) {
     if (w.xhr) { w.xhr.onload = w.xhr.onerror = w.xhr.ontimeout = null; w.xhr.abort(); w.xhr = null; }
@@ -364,7 +365,7 @@
     if (!shown(w) || !seen()) { picStop(w); return; }
     w.live = true;
     var x = w.xhr = new XMLHttpRequest();
-    x.open('GET', U.route('frame') + 'k=' + encodeURIComponent(w.tk) + '&c=' + me + '&s=' + (w.scr || 0));
+    x.open('GET', U.route('frame') + 'k=' + encodeURIComponent(w.tk) + '&c=' + me + '&s=' + (w.scr || 0) + '&v=' + window.innerWidth + 'x' + window.innerHeight);
     x.responseType = 'blob';
     x.timeout = 15000;
     var again = function (ms) { w.xhr = null; setTimeout(function () { if (w.live) picNext(w); }, ms); };
@@ -388,6 +389,7 @@
       w.img.style.display = '';
       w.img.src = url;
       if (big && big.w === w) big.img.src = url;
+      if (w.auto && !big && !opened && window.DeckPanel && w.subNo === undefined) { opened = w.tk; openBig(w); }
       K.note(w, '');
     };
     x.send();
@@ -396,7 +398,15 @@
   setInterval(function () {
     var list = document.querySelectorAll('.wdg-screen, .wdg-camera');
     for (var i = 0; i < list.length; i++) if (list[i].img && !list[i].live && seen() && shown(list[i]) && list[i].tk) picNext(list[i]);
-    if (big && !document.body.contains(big.w)) closeBig();
+    var here = '', heir = null;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].tk === opened) here = opened;
+      if (big && list[i].tk === big.w.tk) heir = list[i];
+    }
+    opened = here;
+    // the page was drawn again (the tablet was turned, a button changed): the same tile goes on in the big picture
+    if (big && !document.body.contains(big.w)) { if (heir) big.w = heir; else closeBig(); }
+    if (big && big.w.touch && window.DeckPanel) window.DeckPanel.awake(); // looked at without being touched, like a monitor
   }, 700);
 
   function closeBig() {
@@ -404,7 +414,7 @@
     document.body.removeChild(big.box);
     big = null;
   }
-  D.closeBig = closeBig;
+  D.closeBig = function () { opened = ''; closeBig(); }; // the clock comes over it
 
   function openBig(w) {
     closeBig();
@@ -414,13 +424,112 @@
     img.alt = '';
     img.src = w.url;
     box.setAttribute('data-free', '1');
+    big = { box: box, img: img, w: w };
+    document.body.appendChild(box);
+    if (w.touch && window.DeckPanel) { fingers(box, img); side(box, w); return; }
     var x = el('span', 'view-x', box, '✕');
     x.setAttribute('aria-label', 'Kapat');
     // a "click" a moment after the tap that opened it does not count
     var born = Date.now();
     box.addEventListener('click', function () { if (Date.now() - born > 400) closeBig(); });
-    document.body.appendChild(box);
-    big = { box: box, img: img, w: w };
+  }
+
+  /** The buttons at the right edge while touches go to the PC: they fold away after a moment. */
+  function side(box, w) {
+    var s = div('view-side open', box);
+    var timer;
+    function fold(on) {
+      clearTimeout(timer);
+      s.className = 'view-side' + (on ? ' open' : '');
+      if (on) timer = setTimeout(function () { fold(false); }, 5000);
+    }
+    function item(icon, name, fn) {
+      var b = div('view-b', s);
+      el('i', '', b, icon);
+      b.name = el('span', '', b, name);
+      b.addEventListener('click', function () { fold(false); fn(); });
+      return b;
+    }
+    item('✕', 'Kapat', closeBig);
+    item('⌨️', 'Yaz', function () {
+      window.DeckPanel.write({ title: w.app ? 'Programa yaz' : 'Bilgisayara yaz', stay: true, placeholder: 'Önce yazılacak yere dokun, sonra buraya yaz', ok: 'Gönder', alt: 'Gönder + ↵' }, function (v, enter) {
+        return big ? window.DeckPanel.send(big.w, 'type', enter ? 'enter' : '', v) : { ok: true };
+      });
+    });
+    if (w.app) {
+      big.home = item('🖥️', '', function () { window.DeckPanel.send(big.w, 'away', '', big.w.away ? [0] : [1, window.innerWidth, window.innerHeight]); });
+      homeText(w);
+    }
+    var grip = div('view-grip', s);
+    grip.addEventListener('click', function () { fold(s.className === 'view-side'); });
+    fold(true);
+  }
+
+  function homeText(w) {
+    if (!big || !big.home || big.w !== w) return;
+    setText(big.home.firstChild, w.away ? '🖥️' : '📲');
+    setText(big.home.name, w.away ? 'Bilgisayara geri ver' : 'Sadece tablette göster');
+  }
+
+  /** Touches on the big picture: a tap clicks, a long one is the right button, a drag scrolls. */
+  function fingers(box, img) {
+    var g = null, list = [], busy = false;
+    function pic() { // where the picture really is inside the box
+      var r = box.getBoundingClientRect(), iw = img.naturalWidth || 16, ih = img.naturalHeight || 9;
+      var k = Math.min(r.width / iw, r.height / ih);
+      return { x: r.left + (r.width - iw * k) / 2, y: r.top + (r.height - ih * k) / 2, w: iw * k, h: ih * k };
+    }
+    function pump() {
+      if (busy || !list.length || !big) return;
+      busy = true;
+      var it = list.shift();
+      var done = function () { busy = false; pump(); };
+      window.DeckPanel.send(big.w, it.op, '', it.v).then(done, done);
+    }
+    function add(op, p, roll) {
+      var last = list[list.length - 1];
+      if (op === 'wheel' && last && last.op === op) last.v[2] += roll;
+      else list.push({ op: op, v: [p[0], p[1], roll || 0, (big && big.w.scr) || 0] });
+      pump();
+    }
+    function dot(x, y, c) {
+      var d = div('view-dot ' + (c || ''), box);
+      d.style.left = x + 'px';
+      d.style.top = y + 'px';
+      setTimeout(function () { if (d.parentNode) box.removeChild(d); }, 450);
+    }
+    function drop() { if (g) clearTimeout(g.hold); g = null; }
+    function begin(x, y) {
+      drop();
+      var r = pic(), p = [(x - r.x) / r.w, (y - r.y) / r.h];
+      if (p[0] < 0 || p[1] < 0 || p[0] > 1 || p[1] > 1) return;
+      g = { p: p, x: x, y: y, h: r.h, moved: false };
+      g.hold = setTimeout(function () { if (!g || g.moved) return; add('rtap', g.p); dot(g.x, g.y, 'r'); window.DeckPanel.buzz(); g = null; }, 600);
+    }
+    function move(x, y) {
+      if (!g || (!g.moved && Math.abs(x - g.x) < 10 && Math.abs(y - g.y) < 10)) return;
+      if (!g.moved) { g.moved = true; clearTimeout(g.hold); }
+      if (y !== g.y) add('wheel', g.p, (y - g.y) / g.h);
+      g.x = x; g.y = y;
+    }
+    function end() { if (g && !g.moved) { add('tap', g.p); dot(g.x, g.y); } drop(); }
+    function own(e) { var n = e.target; while (n && n !== box) { if (/view-side/.test(n.className)) return true; n = n.parentNode; } return false; }
+
+    box.addEventListener('touchstart', function (e) {
+      if (own(e)) return;
+      e.preventDefault(); // no "mouse" events afterwards
+      if (e.touches.length > 1) { drop(); return; }
+      begin(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    box.addEventListener('touchmove', function (e) { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY); });
+    box.addEventListener('touchend', function (e) { if (g) { e.preventDefault(); end(); } });
+    box.addEventListener('touchcancel', drop);
+    // a panel opened on another PC
+    box.addEventListener('mousedown', function (e) { if (e.button === 0 && !own(e)) begin(e.clientX, e.clientY); });
+    box.addEventListener('mousemove', function (e) { if (g) { if (e.buttons) move(e.clientX, e.clientY); else drop(); } });
+    box.addEventListener('mouseup', end);
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('wheel', function (e) { e.preventDefault(); var r = pic(); add('wheel', [(e.clientX - r.x) / r.w, (e.clientY - r.y) / r.h], -(e.deltaMode ? e.deltaY * 33 : e.deltaY) / r.h); }, { passive: false });
   }
 
   var PIC_SIZE = K.sizes([9, 8], [15, 8], [9, 14], [15, 13]);
@@ -437,8 +546,8 @@
         w.nx = local(w, 'pc-nx', 'next', '');
         w.nx.style.display = 'none';
       },
-      local: function (w, k) {
-        if (k === 'big') { openBig(w); return; }
+      local: function (w, k, panel) {
+        if (k === 'big') { if (w.has || !w.app || !panel) openBig(w); else panel.send('wake', '', ''); return; }
         w.scr = ((w.scr || 0) + 1) % (w.screens || 1);
         w.has = false;
         D.draw(w);
@@ -451,8 +560,14 @@
   D.register('Bilgisayarı kullan', 'screen', picTile({
     icon: '🖥️', name: 'Bilgisayar ekranı', usual: { screen: 0, q: 'm' },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || (o.screen ? 'Ekran ' + o.screen : 'Ekran'));
-      w.screens = d && !o.screen ? d.n : 1;
+      w.auto = o.open === true;
+      w.img.className = 'pc-img' + (o.fit === 'cover' ? ' crop' : '');
+      w.app = o.app || '';
+      w.touch = !!o.touch;
+      w.away = !!(d && d.away);
+      homeText(w);
+      setText(w.titleEl, b.label || (w.app ? (d && d.title) || w.app : o.screen ? 'Ekran ' + o.screen : 'Ekran'));
+      w.screens = d && d.n && !o.screen ? d.n : 1;
       w.nx.style.display = w.screens > 1 ? '' : 'none';
       setText(w.nx, ((w.scr || 0) + 1) + ' / ' + w.screens + ' ›');
       if (d && d.error) K.note(w, d.error);

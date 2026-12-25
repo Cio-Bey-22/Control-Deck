@@ -4,7 +4,7 @@ const tell = window.deckCapture.tell;
 
 // ---------- the screen ----------
 
-const screens = new Map(); // screen number -> { track, w, fps }
+const screens = new Map(); // screen number, or 'w' + window handle -> { track, w, fps }
 
 /* exported startScreen, stopScreen, sound */
 async function startScreen(i, w, fps) {

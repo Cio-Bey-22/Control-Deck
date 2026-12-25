@@ -1,7 +1,7 @@
 'use strict';
 // Sees the screen and hears the sound of this PC through a hidden window, for the tiles that show it on the tablet.
 // Nothing runs until a tile on an open page asks, and everything stops a few seconds after the last question.
-const { BrowserWindow, desktopCapturer, ipcMain, session } = require('electron');
+const { BrowserWindow, desktopCapturer, ipcMain, screen, session } = require('electron');
 const path = require('path');
 
 const CLOSE_AFTER = 30000; // the empty window
@@ -14,7 +14,8 @@ class Capture {
     this.idle = null;
     this.pick = null;        // which screen the page's next question is about
     this.queue = Promise.resolve();
-    this.screensNow = new Map(); // screen number -> { n, buf, at, wait: [fn], w, fps, on }
+    this.screensNow = new Map(); // screen number, or 'w' + window handle -> { n, buf, at, wait: [fn], w, fps, on }
+    this.count = 0;          // every picture has a number of its own, also after a screen was stopped and started again
     this.listeners = new Set();  // fn(Buffer): 16-bit stereo sound, 48000 a second
     this.specUntil = 0;
     this.onSpectrum = () => {};
@@ -38,6 +39,8 @@ class Capture {
     const ses = session.fromPartition('deck-capture'); // only this window may see the screen
     ses.setPermissionRequestHandler((wc, what, ok) => ok(what === 'media' || what === 'display-capture'));
     ses.setDisplayMediaRequestHandler((req, answer) => {
+      const one = /^w(\d+)$/.exec(String((this.pick || {}).screen));
+      if (one) { answer({ video: { id: `window:${one[1]}:0`, name: 'pencere' } }); return; }
       desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then((list) => {
         const p = this.pick || {};
         const source = list[p.screen || 0] || list[0];
@@ -74,7 +77,7 @@ class Capture {
       for (const [i, s] of this.screensNow) {
         if (now - s.at < 6000) continue;
         this.screensNow.delete(i);
-        this.run(`stopScreen(${i})`).catch(() => {});
+        this.run(`stopScreen(${JSON.stringify(i)})`).catch(() => {});
       }
       this.syncSound();
       if (this.screensNow.size || this.sound) return;
@@ -92,10 +95,19 @@ class Capture {
     return list.length;
   }
 
+  /** Where a monitor is, in real pixels: { x, y, w, h }. */
+  async place(i) {
+    const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+    const id = String((list[i] || list[0] || {}).display_id || '');
+    const d = screen.getAllDisplays().find((x) => String(x.id) === id) || screen.getPrimaryDisplay();
+    const r = screen.dipToScreenRect(null, d.bounds);
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  }
+
   gotFrame(i, buf) {
     const s = this.screensNow.get(i);
     if (!s) return;
-    s.n++;
+    s.n = ++this.count;
     s.buf = buf;
     const wait = s.wait;
     s.wait = [];
@@ -113,7 +125,7 @@ class Capture {
       s.on = true;
       s.w = fresh ? w : Math.max(w, s.w);
       s.fps = fps;
-      this.run(`startScreen(${i}, ${s.w}, ${s.fps})`, { screen: i }).then((ok) => { if (!ok) { s.on = false; s.failed = true; } }, () => { s.on = false; s.failed = true; });
+      this.run(`startScreen(${JSON.stringify(i)}, ${s.w}, ${s.fps})`, { screen: i }).then((ok) => { if (!ok) { s.on = false; s.failed = true; } }, () => { s.on = false; s.failed = true; });
     }
     if (s.n <= after || !s.buf) {
       await new Promise((ok) => { const t = setTimeout(ok, FRAME_WAIT); s.wait.push(() => { clearTimeout(t); ok(); }); });

@@ -83,7 +83,7 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **Sürükle-bırak:** butonların yerini değiştir, ya da soldaki bir sayfanın üstüne bırakıp o sayfaya taşı.
 - **Birkaç kare birden:** boş karelerin üstünde fareyi basılı tutup sürükle; 2, 4 ya da daha fazla kare birlikte seçilir.
   Sağda **Buraya sistem bilgisi koy** (aşağıda) ya da **Büyük buton yap** çıkar; listeden bir eyleme tıklarsan o da bu alanı kaplayan bir buton olur.
-  Var olan bir butonu büyütmek için: butona tıkla → **Boyut (kaç kare)** → genişlik ve yükseklik. Yanındaki kareler doluysa önce onları taşı.
+  Var olan bir butonu büyütmek için: butona tıkla → **Boyut (kaç kare)** → genişlik ve yükseklik. Yanındaki kareler doluysa önce onları taşı. Sayfada tek başınaysa **⛶ Bütün sayfayı kapla** onu tek tuşla büyütür.
 - **Sistem bilgisi kutucukları:** **İşlemci** (kullanım %), **Bellek** (RAM), **Ekran kartı** (NVIDIA: kullanım, sıcaklık, VRAM), **Disk** (doluluk, boş yer),
   **İnternet** (indirme / yükleme hızı) ve **Saat**. 2 saniyede bir yenilenir; 2 kare ya da daha büyük kutucuklarda son 2 dakikanın grafiği çizilir.
   Kutucuğa basınca bir şey olmaz; istersen **⚡ Basınca** sekmesinden bir eylem verebilirsin (örneğin işlemci kutucuğu Görev Yöneticisi'ni açsın).
@@ -146,7 +146,12 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **🟢 Spotify:** sıradaki şarkılar, çalma listelerin ve tek bir listeyi çalan buton. Spotify Premium ve bir kez kurulum ister (**Ayarlar → Spotify**).
 - **👥 Steam arkadaşları:** kim çevrimiçi, ne oynuyor; dokununca sohbet açılır. Ücretsiz bir Steam anahtarı ister (**Ayarlar → Steam arkadaşları**).
 - **🏠 Home Assistant:** lambalar (parlaklık çubuğuyla), prizler, sensörler, sahneler; **Ev butonu** tek bir cihaz için (**Ayarlar → Home Assistant**).
-- **📹 IP kamera:** kameranın "snapshot" ya da "MJPEG" adresi; `rtsp://` için bilgisayarda [ffmpeg](https://ffmpeg.org) kurulu olmalı. **🖥️ Bilgisayar ekranı** kendi ekranını saniyede birkaç kare gösterir. İkisi de dokununca büyür.
+- **📹 IP kamera:** kameranın "snapshot" ya da "MJPEG" adresi; `rtsp://` için bilgisayarda [ffmpeg](https://ffmpeg.org) kurulu olmalı. **🖥️ Bilgisayar ekranı** kendi ekranını saniyede birkaç kare gösterir. İkisi de dokununca tam ekran olur; ekran kutucuğunda **Sayfa açılınca tam ekran olsun** bunu kendiliğinden yapar.
+- **📲 İkinci ekran (tek program):** aynı kutucukta **Tek program** seçilirse yalnız o programın penceresi görünür (Discord, tarayıcı, Spotify…).
+  **Sadece tablette dursun** açıksa sayfaya geçince pencere monitörden çekilir ve tabletin boyuna gelir; sayfadan çıktıktan bir dakika sonra, sağ kenardaki
+  **Bilgisayara geri ver** ile ya da Control Deck kapanınca eski yerine döner. Dokun: tıkla, sürükle: kaydır, uzun bas: sağ tık, **⌨️ Yaz**: dokunduğun alana yazı.
+  Programın ayrı pencere olarak açtığı menüler (tarayıcının sağ tık menüsü, açılır listeler) tablette görünmez. Yönetici olarak çalışan programlar ve oyunlar uygun değil.
+  Masaüstünü gerçekten genişleten ikinci bir monitör (sanal ekran sürücüsü ya da HDMI "dummy" fişi) varsa **Bütün ekran → Hangi ekran?** ile o da tablette görünür.
 - **🔋 Cihaz pilleri:** dizüstü, Bluetooth cihazlar, Xbox kolu; Logitech cihazları için G HUB açık olmalı. Pilini Windows'a bildirmeyen cihazlar görünmez.
 - **⏳ Bilgisayar süresi:** bugün ve son 7 gün hangi programda ne kadar kaldığın. Kutucuğu ekleyene kadar hiçbir şey kaydedilmez; kayıt sadece bu bilgisayardadır (son 14 gün).
 - **🗂️ Akıllı yığın** (Panel bölümünde): birkaç kutucuk tek yerde. Yukarı ya da aşağı kaydırınca sıradaki gelir; müzik çalarken, zamanlayıcı sayarken ya da ses kanalındayken ilgili kutucuk kendiliğinden öne geçer.
@@ -360,7 +365,7 @@ Ayarlar butonun `opt` alanında durur; hepsini düzenleyiciden seçmek daha kola
 | `radio`, `addon` | `"stations": [{ "name": "Joy", "url": "https://…" }]`; `"addon": "zar"`, `"id"`, `"set"` (eklentinin ayarları) |
 | `cmd`, `msleep`, `push`, `inbox` | `"command", `every`, `size`; `presets`; `"key"`, `unit` |
 | `stack` | `"mode"`: `smart`, `rotate`, `hand`; `every`. Kutucuklar `opt`'ta değil, butonun `items` listesinde: `[{ "widget": "clock" }, { "widget": "media" }]` (en çok 8) |
-| `screen`, `camera` | `"screen": 1` (0: hepsi), `"q": "s"`; `"url"`, `"fit": "contain"`, `title` |
+| `screen`, `camera` | `"screen": 1` (0: hepsi) ya da `"app": "discord"`, `"away": true` (pencere sadece tablette), `"touch": "bg"` ya da `"mouse"`, `"q": "s"`, `"open": true` (sayfa açılınca tam ekran); `"url"`, `"fit": "contain"`, `title` |
 | `spectrum`, `battery`, `usage` | `"look"`: `mirror`, `wave`, `color`; `low`; `"show": "week"` |
 | `spotify`, `ha` | `"show": "lists"`; `"list": [{ "id": "light.salon", "name": "Salon" }]` |
 | `routes`, `balance`, `listen`, `friends` | ayarı yok |
@@ -387,7 +392,7 @@ Sonra butona aynı tuşları ver. `f13`–`f24` klavyede olmadığı için hiçb
 - PIN 5 kez yanlış girilirse o cihaz 1 dakika bekletilir.
 - Telefon ya da tablet komut göndermez; sadece "şu butona basıldı" der. Yeni bir eylem ancak bu bilgisayarda eklenebilir.
 - **Dokunmatik fare** ve **Klavye** kutucuklarını eklersen durum değişir: PIN'i bilen bir cihaz bilgisayarı fare ve klavyeyle kullanabilir. **Pano geçmişi** de kopyaladığın metinleri panelde gösterir.
-  **Bilgisayar ekranı**, **Bilgisayarı buradan dinle** ve **IP kamera** kutucukları da öyle: PIN'i bilen bir cihaz ekranını görür, sesini duyar. Kameranın şifresi cihaza gönderilmez.
+  **Bilgisayar ekranı**, **Bilgisayarı buradan dinle** ve **IP kamera** kutucukları da öyle: PIN'i bilen bir cihaz ekranını görür, sesini duyar; **Dokunarak kullan** açıksa o pencereyi kullanır. Kameranın şifresi cihaza gönderilmez.
   Bu kutucuklar hiçbir sayfada yoksa sunucu bu istekleri kabul etmez.
 - Wi-Fi'daki trafik şifreli değildir (`http`): bu kutucukları güvenmediğin bir ağda kullanma.
 - **Eklentiler** kilitli bir çerçevede çalışır: paneli, butonlarını, PIN'ini ve dosyalarını göremez, bilgisayarda bir şey çalıştıramaz. İnternete kendisi çıkamaz; sadece dosyasında yazan
@@ -468,6 +473,7 @@ Kurulu uygulamalar yeni sürümü birkaç saat içinde kendiliğinden bulur. Oto
 | `lib/tiles-extra.js` + `public/extra.js` | Eklenti ve radyo kutucukları |
 | `lib/tiles-more.js` + `public/more.js` | Yığın, program çıkışları, denge, dinleme, spektrum, ekran, kamera, piller, bilgisayar süresi, Spotify, Steam arkadaşları, Home Assistant |
 | `app/capture.js` | Bilgisayarın ekranını ve sesini gizli bir pencereden okur (sadece istenince) |
+| `lib/mirror.js` | Tek programı tablette gösterme: penceresini bulma, monitörden çekip geri getirme, dokunma ve yazı |
 | `lib/duck.js`, `lib/desk.js`, `lib/usage.js`, `lib/battery.js` | Otomatik ses kısma; pencere düzenleri ve ekran profilleri; bilgisayar süresi; piller |
 | `lib/camera.js`, `lib/spotify.js`, `lib/steamfriends.js`, `lib/homeassistant.js` | O bağlantıların kendisi |
 | `lib/addons.js` | Eklenti dosyaları: denetim, kilitli çerçevenin sayfası, izinli sitelere sorma |

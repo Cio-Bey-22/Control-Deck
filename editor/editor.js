@@ -253,6 +253,7 @@ const LIBRARY = [
     tile('procs', '📊', 'Çalışan programlar', 'İşlemci ve bellek kullanımı; iki dokunuşla kapat', 2, 2),
     tile('bright', '🔆', 'Ekran parlaklığı', 'Monitörün kendi parlaklığı', 2, 1),
     tile('screen', '🖥️', 'Bilgisayar ekranı', 'Ekranını tablette gör; dokununca büyür', 3, 2),
+    tile('screen', '📲', 'İkinci ekran (tek program)', 'Discord, tarayıcı… tablette dursun, dokunarak kullan', 3, 2, { app: '', touch: 'bg', away: true, open: true }, 'pick-window'),
     tile('cmd', '📟', 'Komut çıktısı', 'Bir komutu düzenli çalıştırıp sonucunu gösterir', 2, 1, null, 'f-command'),
   ]],
   ['Oyunlar', [
@@ -1741,6 +1742,7 @@ function runThen(then) {
   else if (then === 'pickRadio' || then === 'pickAddon') { const el = $(then === 'pickRadio' ? '#pick-radio' : '#pick-addon'); if (el && !(then === 'pickAddon' && (S.addons || []).length)) el.click(); }
   else if (/^f-/.test(then)) focus('#' + then);
   else if (then === 'date') focus('#f-date');
+  else if (then === 'pick-window') { const el = $('#pick-window'); if (el) el.click(); }
   else if (['pick-ha', 'pickHa', 'pickSpotify'].includes(then)) { const el = $(then === 'pickSpotify' ? '#pick-spotify' : '#pick-ha'); if (el) el.click(); }
   else if (['pickSound', 'pickSteam', 'pickChannel', 'pickOutput', 'pickAudioApp', 'pickProfile'].includes(then)) {
     const b = $('#' + { pickSound: 'pick-sound', pickSteam: 'pick-steam', pickChannel: 'pick-channel', pickOutput: 'pick-device', pickAudioApp: 'pick-audio-app', pickProfile: 'pick-profile' }[then]);
@@ -1959,7 +1961,9 @@ function sizeField(b) {
   const index = S.sel;
   const cols = S.data.grid.columns;
   const s = spanOf(b);
-  const maxW = Math.max(s.w, Math.min(4, cols - (index % cols)));
+  const rows = gridSize(page).rows;
+  const maxW = Math.max(s.w, cols - (index % cols));
+  const maxH = Math.min(8, Math.max(s.h, 4, rows - Math.floor(index / cols)));
   const setSize = (w, hh) => {
     if (!fitsAt(page, index, w, hh, index)) {
       toast(w > s.w ? 'Sağdaki kareler dolu: önce oradaki butonları taşı' : 'Alttaki kareler dolu: önce oradaki butonları taşı', true);
@@ -1971,7 +1975,19 @@ function sizeField(b) {
   return field('Boyut (kaç kare)',
     h('div', { class: 'size-grid' },
       h('span', { class: 'size-label', text: 'Genişlik' }), seg(opts(maxW), s.w, (v) => setSize(v, s.h)),
-      h('span', { class: 'size-label', text: 'Yükseklik' }), seg(opts(4), s.h, (v) => setSize(s.w, v))));
+      h('span', { class: 'size-label', text: 'Yükseklik' }), seg(opts(maxH), s.h, (v) => setSize(s.w, v))),
+    s.w === cols && s.h >= rows ? null : h('button', { class: 'ghost', text: '⛶ Bütün sayfayı kapla', onclick: () => fillPage(page, index) }));
+}
+
+/** One button over the whole page; the others have to go first. */
+function fillPage(page, index) {
+  if (page.buttons.some((b, i) => b && i !== index)) { toast('Bu sayfada başka butonlar var: önce onları başka sayfaya taşı ya da yeni bir sayfa aç', true); return; }
+  edit(() => {
+    const b = page.buttons[index];
+    b.span = { w: S.data.grid.columns, h: S.data.grid.rows };
+    page.buttons = [b];
+    S.sel = 0;
+  }, { after: () => { renderGrid(); renderInspector(); } });
 }
 
 /** inStack: b is one of the tiles of a stack (editor/more.js) */
@@ -2014,7 +2030,7 @@ function widgetTab(body, b, inStack = false) {
       else b.opt[key] = value;
       if (!Object.keys(b.opt).length) delete b.opt;
     }, { after, coalesce: after !== rerender });
-    TILE_FIELDS[b.widget](body, o, set, b, rerender);
+    TILE_FIELDS[b.widget](body, o, set, b, rerender, inStack);
   }
   if (!inStack) body.append(sizeField(b));
   if (b.widget === 'stack') body.append(picker); // what is inside matters more here
