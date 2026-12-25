@@ -23,8 +23,8 @@
 
   /** Is the tile one square, wide, tall, or big (2×2 and up)? Sets it as a class too. */
   function shape(w, bw, bh) {
-    var s = squares(w);
-    var f = s.w > 1 && s.h > 1 ? 'big' : bw > bh * 1.5 ? 'wide' : bh > bw * 1.5 ? 'tall' : 'one';
+    var s = squares(w), full = bh + (w.cap || 0); // the same with and without a name
+    var f = s.w > 1 && s.h > 1 ? 'big' : bw > full * (s.w > s.h ? 1.25 : 1.5) ? 'wide' : full > bw * (s.h > s.w ? 1.25 : 1.5) ? 'tall' : 'one';
     if (w.shape !== f) { w.shape = f; K.cls(w, w.className.replace(/ ?sh-\w+/, '') + ' sh-' + f); }
     return f;
   }
@@ -67,9 +67,8 @@
 
   D.register('Günlük', 'weather', {
     icon: '⛅', name: 'Hava durumu', usual: { days: 5 },
-    size: sizes([8.4, 8.5], [18, 9.4], [10.6, 17.8], [17, 18.4]),
-    create: function (w, b) {
-      U.head(w, b);
+    size: sizes([9.8, 7.4], [18, 8.1], [10.6, 16.5], [17, 17.1]),
+    create: function (w) {
       var top = div('wt-top', w);
       var now = div('wt-now', top);
       w.sky = el('span', 'wt-sky', now);
@@ -79,12 +78,11 @@
       w.days = div('wt-days', w);
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.name || 'Hava');
       if (K.note(w, !d ? '…' : d.error || '')) { w.lastJson = ''; setText(w.deg, ''); setText(w.sky, ''); setText(w.txt, ''); w.hours.innerHTML = w.days.innerHTML = ''; return; }
       if (!fresh(w, d)) return;
       setText(w.sky, sky(d.code, d.day));
       setText(w.deg, d.t + '°');
-      setText(w.txt, (SKY[d.code] || SKY[3])[2] + '\nHissedilen ' + d.feels + '°\nNem %' + d.hum + ' · Rüzgâr ' + d.wind + ' km/sa');
+      setText(w.txt, (SKY[d.code] || SKY[3])[2] + '\nHissedilen ' + d.feels + '°\nNem %' + d.hum + ' · ' + d.wind + ' km/sa');
       w.hours.innerHTML = '';
       for (var i = 0; i < d.hours.length && i < 7; i++) {
         var h = d.hours[i];
@@ -124,15 +122,14 @@
     return (days ? days + ' gün ' : '') + two(Math.floor(s / 3600)) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
   }
 
-  var CLOCK = sizes([9, 10.7], [15, 9.6], [9, 13], [13, 12]);
-  var UNTIL = sizes([8.6, 7.4], [13, 7], [8.6, 9], [13, 9]);
+  var CLOCK = sizes([9, 9.3], [15, 8.2], [9, 11.6], [13, 10.6]);
+  var UNTIL = sizes([8.6, 6], [13, 5.6], [8.6, 7.6], [13, 7.6]);
 
   D.register('Günlük', 'timer', {
     icon: '⏱️', name: 'Zamanlayıcı', ctl: true, tick: 250, usual: { mode: 'timer', presets: [5, 10, 15, 30], work: 25 },
     size: function (bw, bh, w) { return ((w.deckButton.opt || {}).mode === 'until' ? UNTIL : CLOCK)(bw, bh, w); },
     after: function (w) { w.bigLen = -1; D.draw(w); },
     create: function (w, b, o) {
-      U.head(w, b);
       w.mid = div('tm-mid', w);
       w.big = div('tm-big', w.mid);
       w.info = div('tm-info', w.mid);
@@ -155,7 +152,6 @@
     draw: function (w, b, d, o) {
       d = d || {};
       var now = U.pcNow();
-      setText(w.titleEl, b.label || o.title || { timer: 'Zamanlayıcı', watch: 'Kronometre', pomodoro: 'Pomodoro', until: 'Geri sayım' }[o.mode]);
       var left = d.end ? Math.max(0, d.end - now) : d.left || 0;
       var busy = !!(d.end || d.left);
       var c = '', info = '', text = '', pct = -1, buttons = true, run = !!d.end;
@@ -216,18 +212,16 @@
     size: sizes([11, 8.6], [20, 8.6], [11, 17], [19, 14]),
     create: function (w, b, o) {
       U.ctl(w, 'local', 'edit');
-      U.head(w, b);
       w.txt = div('nt nt-' + o.size, w);
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.title || 'Not');
       var t = (d && d.text) || '';
       setText(w.txt, t || 'Yazmak için dokun');
       w.txt.style.opacity = t ? '' : '.5';
     },
     local: function (w, k, panel) {
       var d = D.dataOf(w) || {};
-      panel.ask({ title: w.titleEl.textContent, value: d.text || '', multi: true, ok: 'Kaydet' }, function (v) { panel.send('set', 'set', v); });
+      panel.ask({ title: w.deckButton.label || 'Not', value: d.text || '', multi: true, ok: 'Kaydet' }, function (v) { panel.send('set', 'set', v); });
     }
   });
 
@@ -235,19 +229,19 @@
     icon: '✅', name: 'Yapılacaklar', ctl: true,
     size: sizes([12, 8.6], [22, 8.6], [12, 20], [17, 15]),
     create: function (w, b) {
-      U.head(w, b);
-      w.clear = tap(w.headEl, 'hbtn', 'clear', '🧹');
-      w.add = local(w.headEl, 'hbtn', 'add', '+');
       w.box = K.scroller(w, 'td-list');
+      var f = K.foot(w);
+      w.count = el('span', '', f);
+      w.clear = tap(f, 'hbtn', 'clear', '🧹');
+      w.add = local(f, 'hbtn', 'add', '+');
     },
     draw: function (w, b, d, o) {
       var items = (d && d.items) || [];
       var left = 0;
       for (var i = 0; i < items.length; i++) if (!items[i].done) left++;
-      setText(w.titleEl, (b.label || o.title || 'Yapılacaklar') + (items.length ? ' ' + (items.length - left) + '/' + items.length : ''));
+      setText(w.count, items.length ? (items.length - left) + ' / ' + items.length : '');
       var sweep = items.length > left && !o.daily; // ticked ones to clear away
       w.clear.style.display = sweep ? '' : 'none';
-      w.add.style.marginLeft = sweep ? '.4em' : '';
       K.note(w, d && !items.length ? '+ ile ekle' : '');
       if (!fresh(w, items)) return;
       w.box.innerHTML = '';
@@ -266,19 +260,17 @@
 
   D.register('Günlük', 'counter', {
     icon: '🔢', name: 'Sayaç', ctl: true,
-    size: sizes([8.4, 8.6], [13, 8], [8.4, 9], [11, 9]),
+    size: sizes([8.4, 7.4], [13, 6.8], [8.4, 7.8], [11, 7.8]),
     after: function (w) { U.squeeze(w.num, w.num, 3, 1.2); },
     create: function (w, b) {
-      U.head(w, b);
-      var r = tap(w.headEl, 'hbtn', 'reset', '↺');
-      r.setAttribute('data-sure', 'Sıfırlamak için tekrar dokun');
       w.num = div('ct-num', w);
+      var r = tap(w, 'hbtn t-corner', 'reset', '↺');
+      r.setAttribute('data-sure', 'Sıfırlamak için tekrar dokun');
       var row = div('ct-row', w);
       tap(row, 'ob-b', 'minus', '−');
       tap(row, 'ob-b', 'plus', '+');
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.title || 'Sayaç');
       var n = (d && d.n) || 0;
       var t = tr(n, 0) + (o.goal ? ' / ' + tr(o.goal, 0) : '');
       if (w.num.textContent !== t) { setText(w.num, t); U.squeeze(w.num, w.num, 3, 1.2); }
@@ -395,17 +387,15 @@
 
   D.register('Günlük', 'prayer', {
     icon: '🕌', name: 'Namaz vakitleri', tick: 1000,
-    size: sizes([9, 7], [19.6, 10.4], [9.5, 18.6], [14, 18.6]),
+    size: sizes([9, 5.6], [19.6, 9], [9.5, 17.2], [14, 17.2]),
     after: function (w) { w.bigLen = -1; D.draw(w); },
     create: function (w, b) {
-      U.head(w, b);
       var top = div('pr-top', w);
       w.what = div('pr-what', top);
       w.big = div('tm-big', top);
       w.list = div('pr-list', w);
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.name || 'Namaz');
       if (K.note(w, !d ? '…' : d.error || '')) return;
       var n = d.next;
       if (n) {
@@ -477,11 +467,9 @@
     icon: '📰', name: 'Haberler (RSS)', ctl: true, tick: 60000,
     size: sizes([15, 9], [26, 9], [14, 24], [22, 17]),
     create: function (w, b) {
-      U.head(w, b);
       w.box = K.scroller(w, 'td-list');
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.title || 'Haberler');
       if (K.note(w, !d ? '…' : d.error || '')) { w.box.innerHTML = w.lastJson = ''; return; }
       if (fresh(w, d.items)) {
         w.box.innerHTML = '';

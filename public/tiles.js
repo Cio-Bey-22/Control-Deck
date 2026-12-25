@@ -75,6 +75,9 @@
     return !!text;
   }
 
+  /** A row at the bottom of a list, for its buttons. */
+  function foot(w) { return div('t-foot', w); }
+
   /** 3725 -> "1:02:05" */
   function hms(sec) {
     sec = Math.max(0, Math.floor(sec));
@@ -86,7 +89,7 @@
   function has(e, c) { return (' ' + e.className + ' ').indexOf(' ' + c + ' ') >= 0; }
 
   // helpers for the other tile files
-  D.kit = { icon: icon, setIcon: setIcon, el: el, cls: cls, tap: tap, scroller: scroller, note: note, hms: hms, has: has };
+  D.kit = { icon: icon, setIcon: setIcon, el: el, cls: cls, tap: tap, scroller: scroller, note: note, foot: foot, hms: hms, has: has };
 
   // ---------- media remote ----------
 
@@ -101,8 +104,6 @@
     create: function (w, b) {
       w.cover = div('wdg-cover', w);
       div('wdg-shade', w);
-      U.head(w, b);
-      w.srcEl = tap(w.headEl, 'pl-src', 'source');
       w.mt = div('wdg-mtitle', w);
       w.sb = div('wdg-sub', w);
       var row = div('pl-seek', w);
@@ -121,12 +122,12 @@
       setIcon(w.bn, 'next');
       setIcon(w.br, 'repeat');
       w.one = el('i', 'one', w.br, '1');
+      w.srcEl = tap(w, 'pl-src', 'source');
     },
     draw: function (w, b) {
       var m = U.live.media;
       var none = !m || m.none;
       cls(w, 'wdg ext ctl wdg-player' + (none ? ' off' : (m.cover ? ' has-cover' : '') + (m.playing ? '' : ' paused')));
-      setText(w.titleEl, b.label || (none ? 'Medya kumandası' : m.app || 'Şu an çalan'));
       setText(w.mt, none ? (m ? 'Bir şey çalmıyor' : '…') : m.title || m.artist);
       setText(w.sb, none ? '' : m.title ? m.artist : '');
       setText(w.srcEl, none || m.players < 2 ? '' : (m.chosen ? '📌 ' : '') + m.players + ' oynatıcı');
@@ -152,7 +153,7 @@
     },
     size: function (bw, bh) {
       var m = U.live.media;
-      return Math.min(bh / 11.8, bw / (m && (m.repeat || typeof m.shuffle === 'boolean') ? 15 : 11.5), 24);
+      return Math.min(bh / 10.8, bw / (m && (m.repeat || typeof m.shuffle === 'boolean') ? 15 : 11.5), 24);
     }
   });
 
@@ -264,7 +265,7 @@
         if (g.fav) el('i', 'gm-fav', c, '★');
         if (g.on) el('b', 'gm-on', c, 'AÇIK');
       }
-      if (w.offsetWidth) layGames(w, w.offsetWidth, w.offsetHeight);
+      if (w.offsetWidth) layGames(w, w.offsetWidth, w.offsetHeight - (w.cap || 0));
     },
     size: function () { return 13; },
     after: function (w, bw, bh) { layGames(w, bw, bh); }
@@ -296,13 +297,11 @@
   D.register('Oyun ve yayın', 'dclist', {
     icon: '💬', name: 'Discord kanalları', ctl: true,
     create: function (w, b) {
-      U.head(w, b);
-      w.leave = tap(w.headEl, 'hbtn red', 'leave', 'Çık');
       w.l = scroller(w, 'dc-list');
+      w.leave = tap(foot(w), 'hbtn red', 'leave', 'Kanaldan çık');
       w.sig = '';
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.guildName || 'Discord kanalları');
       var ok = d && d.state === 'ok';
       note(w, ok ? (d.channels.length ? '' : 'Ses kanalı yok') : !d ? 'Discord bekleniyor…' : d.error ? d.error
         : d.state === 'setup' ? 'Discord bağlı değil (Ayarlar → Discord)' : 'Discord kapalı');
@@ -351,7 +350,7 @@
         if (d.mic.length) { if (!big) { big = 'MİKROFON AÇIK'; c = ' mic'; } sub.push('🎙️ ' + pretty(d.mic)); }
       }
       cls(w, 'wdg ext wdg-onair' + (c || ' idle'));
-      setText(w.big, big || b.label || (d ? 'Yayında değil' : '…'));
+      setText(w.big, big || (d ? 'Yayında değil' : '…'));
       setText(w.sb, sub.join('  ·  '));
       if (w.offsetWidth) U.squeeze(w.big, w.big, 1.7, 0.8);
     },
@@ -366,12 +365,9 @@
 
   // ---------- OBS ----------
 
-  var OBS_NAME = { control: 'OBS', scenes: 'Sahneler', inputs: 'OBS sesleri', sources: 'Kaynaklar' };
-
   D.register('Oyun ve yayın', 'obs', {
     icon: '🎬', name: 'OBS', ctl: true, tick: 1000,
     create: function (w, b, o) {
-      U.head(w, b);
       w.show = o.show || 'control';
       if (w.show === 'control') {
         w.c = div('ob-ctl', w);
@@ -390,7 +386,6 @@
       w.sig = '';
     },
     draw: function (w, b, d) {
-      setText(w.titleEl, b.label || OBS_NAME[w.show]);
       var open = !!(d && d.open);
       var err = d && d.error ? d.error : '';
       note(w, open ? '' : !d ? 'OBS bekleniyor…' : /şifre/i.test(err) ? err : 'OBS kapalı');
@@ -421,7 +416,7 @@
       }
     },
     size: function (bw, bh, w) {
-      if (w.show === 'control') return Math.min(bw / 13, bh / 8.5, 22);
+      if (w.show === 'control') return Math.min(bw / 13, bh / 7.2, 22);
       return Math.max(10, Math.min(bw / 14, bh / 7, 18));
     }
   });

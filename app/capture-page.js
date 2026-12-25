@@ -4,17 +4,21 @@ const tell = window.deckCapture.tell;
 
 // ---------- the screen ----------
 
-const screens = new Map(); // screen number, or 'w' + window handle -> { track, w, fps }
+const screens = new Map(); // screen number, or 'w' + window handle -> { track, w, fps, jq }
 
 /* exported startScreen, stopScreen, sound */
-async function startScreen(i, w, fps) {
+async function startScreen(i, w, fps, jq) {
   const old = screens.get(i);
-  if (old) { old.w = w; old.fps = fps; return true; }
-  const me = { w, fps, track: null };
+  if (old) {
+    if (old.track && old.fps !== fps) old.track.applyConstraints({ frameRate: { max: fps } }).catch(() => {});
+    Object.assign(old, { w, fps, jq });
+    return true;
+  }
+  const me = { w, fps, jq, track: null };
   screens.set(i, me);
   let stream;
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 15 } }, audio: false });
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: fps } }, audio: false });
   } catch (e) { screens.delete(i); return false; }
   if (screens.get(i) !== me) { stream.getTracks().forEach((t) => t.stop()); return true; } // stopped meanwhile
   me.track = stream.getVideoTracks()[0];
@@ -39,7 +43,7 @@ async function read(i, me) {
     g.drawImage(frame, 0, 0, w, h);
     frame.close();
     last = performance.now();
-    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.62 });
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: me.jq });
     tell('frame', i, await blob.arrayBuffer());
   };
   let next = reader.read();
@@ -51,7 +55,8 @@ async function read(i, me) {
     next = reader.read();
     if (later) later.close();
     later = null;
-    if (performance.now() - last >= 1000 / me.fps) await draw(r.value);
+    // the pictures already come at that speed, a little unevenly: only the ones that come far too early have to wait
+    if (performance.now() - last >= 700 / me.fps) await draw(r.value);
     else later = r.value;
   }
   if (later) later.close();

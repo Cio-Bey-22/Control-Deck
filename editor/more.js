@@ -9,7 +9,7 @@ Object.assign(WIDGET_HINT, {
   routes: 'Her programın sesini ayrı bir aygıta gönderir: oyun kulaklıkta, müzik hoparlörde. Programa dokun, aygıtı seç. Bazı programlar değişikliği ancak yeniden açılınca uygular.',
   listen: 'Bilgisayarın sesi bu tabletten ya da telefondan gelir (hoparlöründen ya da takılı kulaklıktan). Ses yarım saniye kadar geriden gelebilir. Ekran kilitlenirse durur.',
   spectrum: 'Bilgisayarda çalan sese göre oynayan çubuklar. Sadece ekranda göründükçe çalışır.',
-  screen: 'Bilgisayarın ekranı ya da tek bir program, saniyede birkaç kare. Dokununca büyür. PIN\'i bilen ve bu kutucuğu gören herkes ekranını görür.',
+  screen: 'Bilgisayarın ekranı ya da tek bir program, canlı (saniyede en çok 30 resim). Dokununca büyür. PIN\'i bilen ve bu kutucuğu gören herkes ekranını görür.',
   camera: 'Evdeki bir IP kamera. Görüntüyü bu bilgisayar alır, kameranın şifresi tablete gönderilmez. Dokununca büyür.',
   battery: 'Pilini Windows\'a bildiren cihazlar: dizüstü, Bluetooth kulaklık ve fare, Xbox kolu; Logitech cihazları için G HUB açık olmalı. Bazı kablosuz cihazlar pilini sadece kendi programına söyler.',
   usage: 'Bilgisayar başında geçen süre ve en çok kullandığın programlar. Sadece bu bilgisayarda tutulur (son 14 gün); 5 dakika dokunmazsan sayılmaz. Bu kutucuk paneldeyken çalışır, kaldırınca sayma durur.',
@@ -38,10 +38,10 @@ Object.assign(TILE_FIELDS, {
       items.length < 8 ? h('button', { id: 'stack-add', text: '+ Kutucuk ekle', onclick: () => change(() => { items.push({ widget: 'clock' }); S.sub = items.length - 1; }) }) : null));
     if (S.sub === null) return;
     const it = items[S.sub];
-    const box = h('div', { class: 'stack-edit' }, h('h2', { text: `${S.sub + 1}. kutucuk` }));
+    const box = h('div', { class: 'stack-edit' }, h('h2', { text: `${S.sub + 1}. kutucuk` }), nameField(it));
     body.append(box);
     widgetTab(box, it, true);
-    box.append(titleField(it, DeckWidgets.titleOf({ widget: it.widget })), colorField(it, 'color', 'Arka plan rengi', COLORS, 'Varsayılan'));
+    box.append(colorField(it, 'color', 'Arka plan rengi', COLORS, 'Varsayılan'));
     if (DeckWidgets.CTL[it.widget]) return;
     box.append(check('Dokununca bir eylem çalışsın', !!it.action, (v) => edit(() => { if (v) it.action = (WIDGET_ACTION[it.widget] || DEFAULT_ACTION.open)(it); else delete it.action; }, { after: rerender })));
     if (it.action) {
@@ -65,13 +65,14 @@ Object.assign(TILE_FIELDS, {
       if (!Object.keys(b.opt).length) delete b.opt;
     }, { after: rerender });
     const pick = () => pickWindow((exe) => change({ app: exe }));
-    body.append(field('Ne görünsün?', seg([[false, 'Bütün ekran'], [true, 'Tek program']], one, (v) => change(v ? { app: '', touch: 'bg', away: true, open: inStack ? undefined : true, screen: undefined } : { app: undefined, away: undefined, touch: undefined }))));
+    body.append(field('Ne görünsün?', seg([[false, 'Bütün ekran'], [true, 'Tek program']], one, (v) => change(v ? { app: '', touch: 'bg', open: inStack ? undefined : true, screen: undefined } : { app: undefined, away: undefined, touch: undefined }))));
     if (one) {
       body.append(field('Hangi program?', row(
         o.app ? h('span', { class: 'app-chip', text: '🪟 ' + o.app }) : h('span', { class: 'hint', text: 'Seçilmedi' }),
         h('button', { id: 'pick-window', text: o.app ? 'Değiştir' : '🪟 Açık programlardan seç', onclick: pick })), hint('Program bilgisayarda açık olmalı; kapanıp açılınca kutucuk onu kendisi bulur. Birkaç penceresi varsa en son kullandığın gösterilir.')),
-      check('📲 İkinci ekran gibi: pencere sadece tablette dursun', o.away === true, (v) => set('away', v || undefined)),
-      hint('Sayfaya geçince pencere monitörden çekilip tabletin boyuna gelir, monitörün boş kalır. Sayfadan çıktıktan 1 dakika sonra ya da "Bilgisayara geri ver" deyince eski yerine döner. Kapalıyken pencere monitörde kalır; üstünü başka bir pencere kapatırsa görüntü donabilir, dokunuşlar işlemeyebilir.'),
+      check('📲 Pencereyi monitörden kaldır, sadece tablette dursun', o.away === true, (v) => set('away', v || undefined)),
+      hint(o.away ? 'Sayfaya geçince pencere monitörden çekilir ve tabletin boyuna gelir. Görev çubuğundan o programa tıklayınca hemen geri gelir; sayfadan çıktıktan 1 dakika sonra da kendisi döner.' : 'Kapalı: pencere bilgisayarda yerinde kalır, tablette de görünür. Küçültme; üstünü başka bir pencere kapatırsa görüntü donabilir.'),
+      ...(o.away ? [h('div', { class: 'row' }, h('button', { text: '🖥️ Pencereyi şimdi geri getir', onclick: () => api('POST', '/api/editor/home', {}) }))] : []),
       check('👆 Dokunarak kullan', !!o.touch, (v) => set('touch', v ? 'bg' : undefined)));
       if (o.touch) {
         body.append(h('div', { class: 'sub-opts' },
@@ -86,7 +87,7 @@ Object.assign(TILE_FIELDS, {
       list.value = String(o.screen || 0);
     });
     if (!one) body.append(field('Hangi ekran?', list), check('👆 Dokunarak kullan', !!o.touch, (v) => set('touch', v ? 'mouse' : undefined)), hint('Tam ekrandayken dokunduğun yere bilgisayarın faresi tıklar; sürüklemek kaydırır.'));
-    body.append(field('Görüntü', seg([['s', 'Hafif'], ['m', 'Normal'], ['l', 'Keskin']], o.q || 'm', (v) => set('q', v === 'm' ? undefined : v)), hint('Eski bir tablette takılıyorsa "Hafif" seç.')),
+    body.append(field('Görüntü', seg([['s', 'Hafif'], ['m', 'Normal'], ['l', 'Keskin']], o.q || 'm', (v) => set('q', v === 'm' ? undefined : v)), hint('Takılıyorsa "Hafif" seç: resim küçülür, daha akıcı olur. Cihaz yetişemezse resim kendiliğinden de küçülür. "Keskin" yazı okumak içindir, saniyede en çok 20 resim.')),
       field('Yerleşim', seg([['contain', 'Tamamı görünsün'], ['cover', 'Kutucuğu doldursun']], o.fit || 'contain', (v) => set('fit', v === 'contain' ? undefined : v)), hint('"Doldursun" siyah boşlukları kapatır ama ekranın kenarlarını keser.')));
     if (!inStack) body.append(check('Sayfa açılınca tam ekran olsun', o.open === true, (v) => set('open', v || undefined)), hint('Bu sayfaya geçince görüntü tabletin bütün ekranını kaplar; dokununca (dokunarak kullanıyorsan sağ kenardaki ✕ ile) butonlara dönersin. Kapalıyken de kutucuğa dokunmak tam ekran yapar.'));
   },
@@ -101,8 +102,7 @@ Object.assign(TILE_FIELDS, {
       test.disabled = false;
       out.replaceChildren(r.ok ? h('img', { src: `data:${r.type};base64,${r.image}`, alt: 'Kameradan gelen kare' }) : h('p', { class: 'err', text: r.error || 'Görüntü alınamadı' }));
     } });
-    body.append(titleField(b, 'Örn. Kapı'),
-      field('Kameranın adresi', url, row(test), out,
+    body.append(field('Kameranın adresi', url, row(test), out,
         hint('Kameranın "snapshot" (resim) ya da "MJPEG" adresi. Şifre gerekiyorsa: http://kullanıcı:şifre@192.168.1.60/… Telefondaki "IP Webcam" uygulaması da olur: http://telefon-adresi:8080/video'),
         hint('rtsp:// adresleri için bu bilgisayarda ffmpeg kurulu olmalı (komut istemi: winget install ffmpeg).')),
       field('Görüntü', seg([['cover', 'Kutucuğu doldursun'], ['contain', 'Tamamı görünsün']], o.fit || 'cover', (v) => set('fit', v === 'cover' ? undefined : v))));
@@ -122,18 +122,16 @@ Object.assign(TILE_FIELDS, {
   },
 
   spotify(body, o, set, b) {
-    body.append(titleField(b, o.show === 'lists' ? 'Çalma listelerim' : 'Sıradakiler'),
-      field('Ne gösterilsin?', seg([['queue', 'Sıradaki şarkılar'], ['lists', 'Çalma listelerim']], o.show || 'queue', (v) => set('show', v === 'queue' ? undefined : v))), settingsLink('Spotify bağlantısı', 'spotify'));
+    body.append(field('Ne gösterilsin?', seg([['queue', 'Sıradaki şarkılar'], ['lists', 'Çalma listelerim']], o.show || 'queue', (v) => set('show', v === 'queue' ? undefined : v))), settingsLink('Spotify bağlantısı', 'spotify'));
   },
 
-  friends(body, o, set, b) { body.append(titleField(b, 'Arkadaşlar'), settingsLink('Steam arkadaşları ayarı', 'steam')); },
+  friends(body, o, set, b) { body.append(settingsLink('Steam arkadaşları ayarı', 'steam')); },
 
   ha(body, o, set, b, rerender) {
     const list = o.list || [];
     const put = (l) => set('list', l.length ? l : undefined);
     const move = (i, d) => { const l = list.slice(); [l[i], l[i + d]] = [l[i + d], l[i]]; put(l); };
-    body.append(titleField(b, 'Örn. Salon'),
-      field('Cihazlar', h('div', { class: 'city-list' }, list.map((x, i) => h('div', { class: 'row' },
+    body.append(field('Cihazlar', h('div', { class: 'city-list' }, list.map((x, i) => h('div', { class: 'row' },
         h('input', { class: 'grow', value: x.name || '', placeholder: x.id, title: x.id, maxLength: 40, oninput: (e) => { x.name = e.target.value; edit(() => {}, { coalesce: true, after: renderGrid }); } }),
         h('button', { class: 'ghost icon', text: '↑', disabled: i === 0, onclick: () => move(i, -1) }),
         h('button', { class: 'ghost icon', text: '✕', title: 'Çıkar', onclick: () => put(list.filter((y) => y !== x)) })))),
@@ -167,7 +165,7 @@ async function pickHa(onPick, without = []) {
 // ---------- actions ----------
 
 function haFields(body, a, opts) {
-  const pick = () => pickHa((x) => edit(() => { a.entity = x.id; a.name = x.name; if (isNewLabel(opts.button, 'Ev')) opts.button.label = x.name; }, { after: afterPick(opts) }));
+  const pick = () => pickHa((x) => edit(() => { a.entity = x.id; a.name = x.name; suggest(opts.button, x.name); }, { after: afterPick(opts) }));
   body.append(
     field('Hangi cihaz?', row(a.entity ? h('span', { class: 'app-chip', text: '🏠 ' + (a.name || a.entity) }) : h('span', { class: 'hint', text: 'Seçilmedi' }),
       h('button', { id: rootId(opts, 'pick-ha'), text: a.entity ? 'Değiştir' : '🏠 Listeden seç', onclick: pick }))),
@@ -187,7 +185,7 @@ function spotifyFields(body, a, opts) {
     }
     list.replaceChildren(...r.lists.map((x) => h('button', { class: 'app', onclick: () => {
       close();
-      edit(() => { a.uri = x.uri; a.name = x.name; if (isNewLabel(opts.button, 'Çalma listesi')) opts.button.label = x.name.slice(0, 40); }, { after: afterPick(opts) });
+      edit(() => { a.uri = x.uri; a.name = x.name; suggest(opts.button, x.name); }, { after: afterPick(opts) });
     } }, h('span', { class: 'app-name', text: x.name }), h('span', { class: 'app-id', text: x.n ? x.n + ' şarkı' : '' }))));
     if (!r.lists.length) list.append(h('div', { class: 'pad hint', text: 'Çalma listen yok' }));
   };
@@ -210,7 +208,7 @@ function audioMore(body, a, opts, what) {
     a[id] || a[key] ? h('button', { class: 'ghost', text: '✕', title: 'Varsayılan çıkış', onclick: () => edit(() => { delete a[key]; delete a[id]; }, { after: opts.rerender }) }) : null));
   body.append(
     field('Hangi program?', row(h('input', { class: 'mono', value: a.app || '', placeholder: 'Spotify', style: 'flex:1', oninput: (e) => setter(a, 'app')(e.target.value.trim()) }),
-      h('button', { id: rootId(opts, 'pick-audio-app'), text: '🎚️ Listeden seç', onclick: () => pickAudioApp((p) => edit(() => { a.app = p.app; if (isNewLabel(b, 'Program çıkışı')) b.label = p.title; }, { after: afterPick(opts) })) }))),
+      h('button', { id: rootId(opts, 'pick-audio-app'), text: '🎚️ Listeden seç', onclick: () => pickAudioApp((p) => edit(() => { a.app = p.app; suggest(b, p.title); }, { after: afterPick(opts) })) }))),
     dev('device', 'id', 'Hangi aygıttan çalsın?', false),
     dev('device2', 'id2', 'İkinci basışta', true),
     hint('Her basışta ikisi arasında geçer. İki aygıt da aynıysa hep oraya gider. Bazı programlar değişikliği ancak yeniden açılınca uygular.'));
@@ -228,7 +226,7 @@ function systemMore(body, a, opts, what) {
     const names = Object.keys((r && r[what]) || {});
     const now = a.name && !names.includes(a.name) ? [[a.name, a.name + ' (silinmiş)']] : [];
     where.lastChild.replaceWith(names.length || now.length
-      ? select([['', 'Seç…'], ...now, ...names.map((n) => [n, n])], a.name || '', (v) => edit(() => { a.name = v; if (isNewLabel(opts.button, 'Pencere düzeni', 'Ekran profili') && v) opts.button.label = v; }, { after: afterPick(opts) }))
+      ? select([['', 'Seç…'], ...now, ...names.map((n) => [n, n])], a.name || '', (v) => edit(() => { a.name = v; suggest(opts.button, v); }, { after: afterPick(opts) }))
       : hint('Henüz kayıtlı yok: önce Ayarlar\'da şimdiki hâli bir adla kaydet.'));
   });
 }

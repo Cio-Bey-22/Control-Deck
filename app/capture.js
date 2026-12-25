@@ -14,7 +14,7 @@ class Capture {
     this.idle = null;
     this.pick = null;        // which screen the page's next question is about
     this.queue = Promise.resolve();
-    this.screensNow = new Map(); // screen number, or 'w' + window handle -> { n, buf, at, wait: [fn], w, fps, on }
+    this.screensNow = new Map(); // screen number, or 'w' + window handle -> { n, buf, at, wait: [fn], w, fps, jq, asks, on }
     this.count = 0;          // every picture has a number of its own, also after a screen was stopped and started again
     this.listeners = new Set();  // fn(Buffer): 16-bit stereo sound, 48000 a second
     this.specUntil = 0;
@@ -114,25 +114,29 @@ class Capture {
     for (const fn of wait) fn();
   }
 
-  /** The picture after number `after` of a screen (0: the first one): { n, buf }. */
-  async frame(i, w, fps, after) {
+  /** The picture after number `after` of a screen (0: the first one): { n, buf, waited }. q: { w, fps, jq } how wide, how many a second, how fine. */
+  async frame(i, q, after) {
     let s = this.screensNow.get(i);
-    if (!s) { s = { n: 0, buf: null, at: 0, wait: [], w: 0, fps: 0, on: false }; this.screensNow.set(i, s); }
-    s.at = Date.now();
+    if (!s) { s = { n: 0, buf: null, at: 0, wait: [], w: 0, fps: 0, jq: 0, asks: new Map(), on: false }; this.screensNow.set(i, s); }
+    const now = s.at = Date.now();
     this.tick();
-    if (!s.on || w > s.w || fps !== s.fps) {
-      const fresh = !s.on;
+    // two devices may look at the same screen: the picture is as good as the better one needs
+    s.asks.set(q.w, { q, at: now });
+    let best = q;
+    for (const [k, a] of s.asks) { if (now - a.at > 3000) s.asks.delete(k); else if (a.q.w > best.w) best = a.q; }
+    if (!s.on || best.w !== s.w || best.fps !== s.fps || best.jq !== s.jq) {
       s.on = true;
-      s.w = fresh ? w : Math.max(w, s.w);
-      s.fps = fps;
-      this.run(`startScreen(${JSON.stringify(i)}, ${s.w}, ${s.fps})`, { screen: i }).then((ok) => { if (!ok) { s.on = false; s.failed = true; } }, () => { s.on = false; s.failed = true; });
+      s.w = best.w;
+      s.fps = best.fps;
+      s.jq = best.jq;
+      this.run(`startScreen(${JSON.stringify(i)}, ${s.w}, ${s.fps}, ${s.jq})`, { screen: i }).then((ok) => { if (!ok) { s.on = false; s.failed = true; } }, () => { s.on = false; s.failed = true; });
     }
     if (s.n <= after || !s.buf) {
       await new Promise((ok) => { const t = setTimeout(ok, FRAME_WAIT); s.wait.push(() => { clearTimeout(t); ok(); }); });
     }
     s.at = Date.now();
     if (!s.buf) throw new Error('Ekran görüntüsü alınamadı');
-    return { n: s.n, buf: s.buf };
+    return { n: s.n, buf: s.buf, waited: s.at - now };
   }
 
   // ---------- the sound ----------

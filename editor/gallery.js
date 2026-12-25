@@ -258,8 +258,10 @@ async function drawMine(list, again) {
 function addAddonTile(id) {
   const a = addonOf(id);
   if (!a) return;
-  const b = { label: a.name, widget: 'addon', span: { w: Math.min(a.size.w, S.data.grid.columns), h: a.size.h }, opt: { addon: id, id: newId() } };
-  edit(() => { const i = findSpot(curPage(), b.span.w, b.span.h); setAt(curPage().buttons, i, b); S.sel = i; S.tab = 'widget'; });
+  const b = { widget: 'addon', span: { w: Math.min(a.size.w, S.data.grid.columns), h: a.size.h }, opt: { addon: id, id: newId() } };
+  const i = findSpot(curPage(), b.span.w, b.span.h);
+  edit(() => { setAt(curPage().buttons, i, b); S.sel = null; });
+  flashNew(i);
   toast(`${a.icon} ${a.name} bu sayfaya eklendi ✓`);
 }
 
@@ -331,7 +333,7 @@ TILE_FIELDS.addon = (body, o, set, b, rerender) => {
   const a = addonOf(o.addon);
   if (!S.addons) { loadAddons().then(rerender); }
   body.append(field('Hangi eklenti?', S.addons && S.addons.length
-    ? select([['', 'Seç…'], ...S.addons.map((x) => [x.id, `${x.icon} ${x.name}`])], a ? a.id : '', (v) => edit(() => { b.opt = { addon: v || undefined, id: newId() }; b.label = v ? addonOf(v).name : ''; }, { after: () => { renderGrid(); renderInspector(); } }))
+    ? select([['', 'Seç…'], ...S.addons.map((x) => [x.id, `${x.icon} ${x.name}`])], a ? a.id : '', (v) => edit(() => { b.opt = { addon: v || undefined, id: newId() }; }, { after: () => { renderGrid(); renderInspector(); } }))
     : hint('Henüz yüklü eklenti yok.'),
   row(h('button', { id: 'pick-addon', text: '🧩 Galeriden ekle', onclick: () => openGallery('eklenti') }), h('button', { class: 'ghost', text: '✏️ Kendin yaz', onclick: () => editAddon(null) }))));
   if (!a) return;
@@ -352,7 +354,7 @@ TILE_FIELDS.addon = (body, o, set, b, rerender) => {
 TILE_FIELDS.radio = (body, o, set, b) => {
   const list = o.stations || [];
   const move = (i, d) => { const l = list.slice(); [l[i], l[i + d]] = [l[i + d], l[i]]; set('stations', l); };
-  body.append(titleField(b, 'Radyo'), field('Radyolar', h('div', { class: 'city-list' }, list.map((s, i) => h('div', { class: 'row' }, h('span', { class: 'grow', text: '📻 ' + s.name, title: s.url }),
+  body.append(field('Radyolar', h('div', { class: 'city-list' }, list.map((s, i) => h('div', { class: 'row' }, h('span', { class: 'grow', text: '📻 ' + s.name, title: s.url }),
     h('button', { class: 'ghost icon', text: '↑', disabled: i === 0, onclick: () => move(i, -1) }),
     h('button', { class: 'ghost icon', text: '✕', title: 'Çıkar', onclick: () => set('stations', list.length > 1 ? list.filter((x) => x !== s) : undefined) })))),
   list.length < 30 ? h('button', { id: 'pick-radio', text: '+ Radyo ekle', onclick: () => pickRadio((s) => set('stations', list.concat({ name: s.name, url: s.url }))) }) : null));
@@ -393,7 +395,7 @@ function playFields(body, a, opts) {
   const b = opts.button;
   body.append(
     field('Ses dosyası', h('input', { id: rootId(opts, 'f-file'), class: 'mono', value: a.file || '', placeholder: 'C:\\…\\alkis.mp3', style: 'width: 100%', oninput: (e) => setter(a, 'file')(e.target.value.trim().replace(/^"|"$/g, '')) }),
-      canPick() ? h('label', { class: 'upload' }, '📂 Dosya seç', soundPicker(false, ([f]) => edit(() => { a.file = f.path; if (b && (!b.label || b.label === 'Ses')) b.label = f.name.slice(0, 40); }, { after: () => { renderGrid(); if (b) renderInspector(); else opts.rerender(); } }))) : null),
+      canPick() ? h('label', { class: 'upload' }, '📂 Dosya seç', soundPicker(false, ([f]) => edit(() => { a.file = f.path; suggest(b, f.name); }, { after: () => { renderGrid(); if (b) renderInspector(); else opts.rerender(); } }))) : null),
     field('Ses düzeyi (%)', number(a.volume || 100, 1, 100, (v) => setter(a, 'volume')(v === 100 ? undefined : v))),
     field('Hangi aygıttan çalsın?', row(a.device ? h('span', { class: 'app-chip', text: '🔈 ' + a.device }) : h('span', { class: 'hint', text: 'Varsayılan çıkış' }),
       h('button', { text: '🔈 Seç', onclick: () => pickDevice('output', false, (d) => edit(() => { a.device = d.name; }, { after: opts.rerender })) }),

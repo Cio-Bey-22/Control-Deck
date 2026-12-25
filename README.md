@@ -73,12 +73,13 @@ Gece, karartma ya da saat ekranındayken ilk dokunuş sadece paneli uyandırır,
 
 Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her değişiklik **kendiliğinden kaydedilir** ve bağlı bütün cihazlarda anında görünür.
 
-- **Eylem ekle:** sağdaki listeden bir eylemi (Uygulama aç, Kısayol tuşu, Ses aç, OBS sahnesi…) bir kareye sürükle ya da boş kareye (+) tıkla.
-- **Düzenle:** butona tıkla, sağda üç sekme açılır:
+- **Eylem ekle:** sağdaki listeden bir eylemi (Uygulama aç, Kısayol tuşu, Ses aç, OBS sahnesi…) bir kareye sürükle ya da listede üstüne tıkla (ilk boş kareye konur). Ayarları açılmaz, buton isimsiz ve temiz gelir.
+- **Düzenle:** ayarlar sadece butona tıklayınca açılır; sağda üç sekme vardır:
   - **⚡ Eylem:** ne yapacağı. **📦 Uygulama seç** Başlat menüsündeki bütün uygulamaları listeler (Store uygulamaları dahil); simgesi de otomatik gelir. **⏺ Kaydet** ile tuş kombinasyonunu klavyede yaparak gir.
   - **🎨 Görünüş:** yazı, yazının yeri (altta/üstte) ve boyutu, yazı rengi, emoji ya da resim, simge boyutu, arka plan rengi. **Resim butonun tamamını kaplasın** seçeneği resmi tam ekran yapar, yazı üstünde durur.
   - **⇄ İki durum:** butona her basışta görünüşü değişir (örneğin yeşil "Mikrofon açık" ↔ kırmızı "Mikrofon kapalı"). İstersen 2. durumda başka bir eylem çalışır.
     Mikrofon, Discord sustur / sağırlaştır ve ses çıkışı butonları **gerçek durumu** gösterir: mikrofonu klavyeden ya da Discord'un içinden sustursan da buton değişir.
+- **İsim:** ayarların en üstündeki kutu. Boş bırakırsan butonda ve kutucukta hiç yazı görünmez; yazarsan altta, ortada kalın harflerle durur.
 - **Resim:** bir resim dosyasını bir butonun üstüne sürükle, kopyaladığın resmi Ctrl+V ile yapıştır ya da **Resim yükle**. png, jpg, gif, svg, webp olur; büyük resimler küçültülür.
 - **Sürükle-bırak:** butonların yerini değiştir, ya da soldaki bir sayfanın üstüne bırakıp o sayfaya taşı.
 - **Birkaç kare birden:** boş karelerin üstünde fareyi basılı tutup sürükle; 2, 4 ya da daha fazla kare birlikte seçilir.
@@ -146,11 +147,12 @@ Ortada tabletin ekranı nasıl görünecekse öyle görünür. Yaptığın her d
 - **🟢 Spotify:** sıradaki şarkılar, çalma listelerin ve tek bir listeyi çalan buton. Spotify Premium ve bir kez kurulum ister (**Ayarlar → Spotify**).
 - **👥 Steam arkadaşları:** kim çevrimiçi, ne oynuyor; dokununca sohbet açılır. Ücretsiz bir Steam anahtarı ister (**Ayarlar → Steam arkadaşları**).
 - **🏠 Home Assistant:** lambalar (parlaklık çubuğuyla), prizler, sensörler, sahneler; **Ev butonu** tek bir cihaz için (**Ayarlar → Home Assistant**).
-- **📹 IP kamera:** kameranın "snapshot" ya da "MJPEG" adresi; `rtsp://` için bilgisayarda [ffmpeg](https://ffmpeg.org) kurulu olmalı. **🖥️ Bilgisayar ekranı** kendi ekranını saniyede birkaç kare gösterir. İkisi de dokununca tam ekran olur; ekran kutucuğunda **Sayfa açılınca tam ekran olsun** bunu kendiliğinden yapar.
+- **📹 IP kamera:** kameranın "snapshot" ya da "MJPEG" adresi; `rtsp://` için bilgisayarda [ffmpeg](https://ffmpeg.org) kurulu olmalı. **🖥️ Bilgisayar ekranı** kendi ekranını canlı gösterir (saniyede en çok 30 resim; cihaz yetişemezse resim kendiliğinden küçülür). **Görüntü → Hafif** en akıcı, **Keskin** en okunaklı olandır. İkisi de dokununca tam ekran olur; ekran kutucuğunda **Sayfa açılınca tam ekran olsun** bunu kendiliğinden yapar.
 - **📲 İkinci ekran (tek program):** aynı kutucukta **Tek program** seçilirse yalnız o programın penceresi görünür (Discord, tarayıcı, Spotify…).
-  **Sadece tablette dursun** açıksa sayfaya geçince pencere monitörden çekilir ve tabletin boyuna gelir; sayfadan çıktıktan bir dakika sonra, sağ kenardaki
-  **Bilgisayara geri ver** ile ya da Control Deck kapanınca eski yerine döner. Dokun: tıkla, sürükle: kaydır, uzun bas: sağ tık, **⌨️ Yaz**: dokunduğun alana yazı.
-  Kapalıysa pencere monitörde kalır; o zaman üstünü başka bir pencere kapatınca görüntü donabilir ve dokunuşlar işlemeyebilir.
+  Pencere normalde monitörde, yerinde kalır. **Pencereyi monitörden kaldır, sadece tablette dursun** seçeneğini açarsan sayfaya geçince pencere monitörden çekilir ve tabletin boyuna gelir.
+  Geri almak için: görev çubuğundan o programa tıkla, tepsideki Control Deck simgesine sağ tıkla → **Tabletteki pencereyi geri getir**, ya da tablette sağ kenardaki **Bilgisayara geri ver**.
+  Sayfadan çıktıktan bir dakika sonra, seçeneği kapatınca ya da Control Deck kapanınca da kendiliğinden eski yerine döner. Dokun: tıkla, sürükle: kaydır, uzun bas: sağ tık, **⌨️ Yaz**: dokunduğun alana yazı.
+  Pencere monitördeyken üstünü başka bir pencere kapatınca görüntü donabilir ve dokunuşlar işlemeyebilir.
   Programın ayrı pencere olarak açtığı menüler (tarayıcının sağ tık menüsü, açılır listeler) tablette görünmez. Yönetici olarak çalışan programlar ve oyunlar uygun değil.
   Masaüstünü gerçekten genişleten ikinci bir monitör (sanal ekran sürücüsü ya da HDMI "dummy" fişi) varsa **Bütün ekran → Hangi ekran?** ile o da tablette görünür.
 - **🔋 Cihaz pilleri:** dizüstü, Bluetooth cihazlar, Xbox kolu; Logitech cihazları için G HUB açık olmalı. Pilini Windows'a bildirmeyen cihazlar görünmez.

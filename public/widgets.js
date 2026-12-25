@@ -230,26 +230,38 @@
     return Math.floor(sec / 60) + ':' + two(sec % 60);
   }
 
-  function head(w, b) {
-    var hd = div('wdg-head', w);
-    var icon = b.icon || (TYPES[b.widget] || {}).icon || '';
+  /** The name the user gave a tile, at the bottom in the middle. Without one there is nothing: the tile stays clean.
+   *  text: a name from somewhere else (a script), when the user gave none. True: it came or went, so the inside has to be fitted again. */
+  function named(w, b, text) {
+    var icon = b.icon || '';
+    text = b.label || text || '';
+    var key = icon + '|' + text;
+    if (w.nameKey === key || (!w.nameEl && key === '|')) return false;
+    var was = !!w.nameEl;
+    if (was) w.removeChild(w.nameEl);
+    w.nameEl = null;
+    w.nameKey = key;
+    if (key === '|') return true;
+    w.nameEl = div('wdg-name', w);
     if (IMAGE.test(icon)) {
       var img = document.createElement('img');
       img.src = '/icons/' + icon.split('/').map(encodeURIComponent).join('/');
       img.alt = '';
-      hd.appendChild(img);
-    } else if (icon) {
-      var ic = document.createElement('span');
-      ic.className = 'wi';
-      ic.textContent = icon;
-      hd.appendChild(ic);
+      w.nameEl.appendChild(img);
+    } else if (icon) w.nameEl.appendChild(document.createTextNode(icon + (text ? ' ' : '')));
+    w.nameEl.appendChild(document.createTextNode(text));
+    return !was;
+  }
+
+  /** Keeps the place under the inside free for the name. Returns how high it is. */
+  function capOf(w) {
+    var cap = w.nameEl ? w.nameEl.offsetHeight : 0;
+    if (w.cap !== cap) {
+      w.cap = cap;
+      w.style.paddingBottom = cap ? cap + 2 + 'px' : '';
+      w.style.setProperty('--cap', cap + 'px');
     }
-    var t = document.createElement('span');
-    t.className = 'wt';
-    t.textContent = titleOf(b);
-    hd.appendChild(t);
-    w.headEl = hd;
-    w.titleEl = t;
+    return cap;
   }
 
   function createLive(b) {
@@ -258,14 +270,12 @@
     if (b.widget === 'media') {
       w.cover = div('wdg-cover', w);
       div('wdg-shade', w);
-      head(w, b);
       w.mtitle = div('wdg-mtitle', w);
       w.sub = div('wdg-sub', w);
       var bar = div('wdg-bar', w);
       w.bar = document.createElement('i');
       bar.appendChild(w.bar);
     } else {
-      head(w, b);
       w.list = div('wdg-members', w);
       w.sub = div('wdg-sub', w);
     }
@@ -276,7 +286,6 @@
   function drawMedia(w, b) {
     var m = live.media;
     if (!m || m.none) {
-      w.titleEl.textContent = b.label || 'Şu an çalan';
       w.mtitle.textContent = m ? 'Bir şey çalmıyor' : '…';
       w.sub.textContent = '';
       w.bar.style.width = '0';
@@ -285,8 +294,7 @@
       return;
     }
     w.className = 'wdg wdg-media' + (m.cover ? ' has-cover' : '') + (m.playing ? '' : ' paused');
-    w.titleEl.textContent = (m.playing ? '' : '⏸ ') + (b.label || m.app || 'Şu an çalan');
-    w.mtitle.textContent = m.title || m.artist;
+    w.mtitle.textContent = (m.playing ? '' : '⏸ ') + (m.title || m.artist);
     var pos = m.pos + (m.playing ? (new Date().getTime() - m.recv) / 1000 : 0);
     if (m.dur > 0) pos = Math.min(pos, m.dur);
     var big = (w.offsetWidth || 0) > (w.offsetHeight || 0) * 1.6; // a wide tile has room for the time
@@ -303,13 +311,11 @@
     var state = v ? v.state : 'off';
     w.list.innerHTML = '';
     if (state !== 'in') {
-      w.titleEl.textContent = b.label || 'Ses kanalı';
       w.sub.textContent = '';
       var note = div('wdg-note', w.list);
       note.textContent = VOICE_TEXT[state] || '';
       return;
     }
-    w.titleEl.textContent = b.label || v.channel || 'Ses kanalı';
     var list = v.members || [];
     for (var i = 0; i < list.length; i++) {
       var u = list[i];
@@ -327,7 +333,7 @@
         row.appendChild(st);
       }
     }
-    w.sub.textContent = (v.guild ? v.guild + ' · ' : '') + list.length + ' kişi';
+    w.sub.textContent = (v.channel ? v.channel + ' · ' : '') + list.length + ' kişi' + (v.guild ? ' · ' + v.guild : '');
   }
 
   // ---------- sound tiles: sliders, mute buttons, devices ----------
@@ -438,13 +444,11 @@
     w.deckButton = b;
     if (b.widget === 'volume') {
       w.sld = levelLine(slider(w, 'vol', 'whole v'));
-      head(w, b);
       w.mute = ctl(div('mbtn', w), 'mute', 'vol');
       w.val = div('wdg-val', w);
       w.sub = div('wdg-sub', w);
     } else if (b.widget === 'mic') {
-      head(w, b);
-      w.dot = div('mic-dot', w.headEl);
+      w.dot = div('mic-dot', w);
       var meter = div('mic-meter', w);
       w.meter = document.createElement('i');
       meter.appendChild(w.meter);
@@ -459,7 +463,6 @@
       }
       w.mute = ctl(div('mbtn wide', w), 'mute', 'mic');
     } else {
-      head(w, b);
       w.rows = div(b.widget === 'mixer' ? 'mix' : 'devs', w);
       w.rowMap = {};
     }
@@ -500,22 +503,18 @@
 
   function drawVolume(w, b) {
     var m = live.mixer;
-    var title = b.label || '', sub = '', row = null;
+    var sub = '', row = null; // sub: what this slider moves
     if (m && b.target === 'app') {
       row = findApp(m, b.app);
-      title = title || (row ? row.title : b.app);
-      if (!row) sub = 'şu an ses çıkarmıyor';
+      sub = row ? row.title : b.app + ' ses çıkarmıyor';
     } else if (m && b.target === 'device') {
       row = findDev(m.outputs, b.devId, b.device);
-      title = title || shortDev(row ? row.name : b.device).main;
-      if (!row) sub = 'bağlı değil';
+      sub = shortDev(row ? row.name : b.device).main + (row ? '' : ' bağlı değil');
     } else if (m) {
       row = findDefault(m.outputs);
-      title = title || 'Ana ses';
       if (row) sub = shortDev(row.name).main;
     }
-    if (!m) { title = title || titleOf(b); sub = 'Bilgisayardan bekleniyor'; }
-    setText(w.titleEl, title);
+    if (!m) sub = 'Bilgisayardan bekleniyor';
     setText(w.sub, sub);
     w.className = 'wdg ctl wdg-volume' + (row ? '' : ' off') + (row && row.muted ? ' muted' : '');
     muteGlyph(w.mute, !!(row && row.muted), false);
@@ -529,7 +528,6 @@
 
   function drawMixer(w, b) {
     var m = live.mixer;
-    setText(w.titleEl, b.label || TYPES.mixer.name);
     if (!m) { syncRows(w, [], null, null); return; }
     var main = findDefault(m.outputs);
     var items = [{ k: 'master', name: 'Ana ses', volume: main ? main.volume : 0, muted: !!(main && main.muted) }];
@@ -558,10 +556,9 @@
   function drawMic(w, b) {
     var m = live.mixer;
     var d = m ? findDefault(m.inputs) : null;
-    setText(w.titleEl, b.label || (d ? shortDev(d.name).main : m ? 'Mikrofon yok' : TYPES.mic.name));
     var muted = !!(d && d.muted);
     w.className = 'wdg ctl wdg-mic' + (d ? '' : ' off') + (muted ? ' muted' : '');
-    setText(w.mute, !d ? '—' : muted ? '🔇 Kapalı' : '🎙️ Açık');
+    setText(w.mute, !d ? (m ? 'Mikrofon yok' : '—') : muted ? '🔇 Kapalı' : '🎙️ Açık');
     w.mute.className = 'mbtn wide' + (muted ? ' muted' : '');
     if (w.sld) feed(w.sld, d ? d.volume : 0);
     drawMeter(w);
@@ -577,7 +574,6 @@
   function drawDevices(w, b) {
     var m = live.mixer;
     var show = b.show || 'output';
-    setText(w.titleEl, b.label || (show === 'input' ? 'Mikrofonlar' : show === 'both' ? TYPES.devices.name : 'Ses çıkışı'));
     var items = [];
     if (m) {
       var lists = show === 'both' ? [['outputs', false], ['inputs', true]] : [[show + 's', show === 'input']];
@@ -624,6 +620,12 @@
   /** The inside of an info tile; draw() fills in the numbers. tk: under which key its data comes (the app's editor);
    *  subKey: (n) -> the same for the n-th tile of a stack. */
   function create(b, tk, subKey) {
+    var w = make(b, tk, subKey);
+    if (!w.kids) named(w, b); // a stack passes its name on to the tiles in it
+    return w;
+  }
+
+  function make(b, tk, subKey) {
     var def = EXT[b.widget];
     if (def) {
       var x = div('wdg ext wdg-' + b.widget + (def.ctl ? ' ctl' : ''));
@@ -636,28 +638,9 @@
     }
     if (b.widget === 'media' || b.widget === 'voice') return createLive(b);
     if (AUDIO[b.widget]) return createAudio(b);
-    var w = div('wdg');
+    var w = div('wdg wdg-num');
     w.deckButton = b;
     var s = spanOf(b);
-    var head = div('wdg-head', w);
-    var icon = b.icon || (TYPES[b.widget] || {}).icon || '';
-    if (IMAGE.test(icon)) {
-      var img = document.createElement('img');
-      img.src = '/icons/' + icon.split('/').map(encodeURIComponent).join('/');
-      img.alt = '';
-      head.appendChild(img);
-    } else if (icon) {
-      var ic = document.createElement('span');
-      ic.className = 'wi';
-      ic.textContent = icon;
-      head.appendChild(ic);
-    }
-    var t = document.createElement('span');
-    t.className = 'wt';
-    t.textContent = titleOf(b);
-    head.appendChild(t);
-    w.headEl = head;
-    w.titleEl = t;
     var graphed = b.widget !== 'clock' && b.widget !== 'disk' && s.w * s.h >= 2;
     if (graphed) w.graph = div('wdg-graph', w);
     w.val = div('wdg-val', w);
@@ -733,9 +716,7 @@
       var d = new Date();
       var day = DAYS[d.getDay()], date = d.getDate() + ' ' + MONTHS[d.getMonth()];
       setVal(w, two(d.getHours()) + ':' + two(d.getMinutes()));
-      // without a label of its own the tile's title is the day, so the date line stays short
-      if (!b.label && w.titleEl.textContent !== day) { w.titleEl.textContent = day; squeeze(w.titleEl, w.headEl, 1, 0.7); }
-      w.sub.textContent = b.label ? day + ', ' + date : date;
+      w.sub.textContent = day + ', ' + date;
       squeeze(w.val, w.val, 2.5, 1.2);
       squeeze(w.sub, w.sub, 0.95, 0.7);
       return;
@@ -767,7 +748,7 @@
       if (!dk) { setVal(w, '…'); w.sub.textContent = ''; return; }
       var dp = 100 * dk.used / dk.total;
       setVal(w, String(Math.round(dp)), '%');
-      w.sub.textContent = gb(dk.total - dk.used) + ' boş';
+      w.sub.textContent = (b.drive || 'C:') + ' · ' + gb(dk.total - dk.used) + ' boş';
       setBar(w, dp);
     } else if (type === 'net') {
       if (!s.net) { setVal(w, '…'); w.sub.textContent = ''; return; }
@@ -796,7 +777,6 @@
 
   function squeezeTile(w) {
     if (w.list || w.mtitle || w.rows || w.mute || EXT[w.deckButton && w.deckButton.widget]) return; // long names get "…" instead
-    if (w.titleEl) squeeze(w.titleEl, w.headEl, 1, 0.7);
     if (w.val) squeeze(w.val, w.val, 2.5, 1.2);
     if (w.sub) squeeze(w.sub, w.sub, 0.95, 0.7);
   }
@@ -825,17 +805,18 @@
       var box = w.parentNode;
       if (!box || !box.offsetWidth) continue;
       var def = EXT[w.deckButton && w.deckButton.widget];
+      var room = box.offsetHeight - capOf(w);
       if (def) {
-        var em = def.size ? def.size(box.offsetWidth, box.offsetHeight, w) : Math.min(box.offsetHeight / 7.4, box.offsetWidth / 9);
+        var em = def.size ? def.size(box.offsetWidth, room, w) : Math.min(room / 7, box.offsetWidth / 9);
         w.style.fontSize = Math.max(7, Math.min(46, em)).toFixed(1) + 'px';
-        if (def.after) def.after(w, box.offsetWidth, box.offsetHeight);
+        if (def.after) def.after(w, box.offsetWidth, room);
         continue;
       }
-      var size = Math.min(box.offsetHeight / 7.4, box.offsetWidth / 8.2);
+      var size = Math.min(room / 7.2, box.offsetWidth / 8.2);
       if (w.list || w.mtitle) size *= 0.75; // song names and people: smaller text, more of it fits
-      if (w.rows) size = Math.min(box.offsetWidth / 13, box.offsetHeight / 6, 21); // rows of programs or devices
-      // the microphone: name, level light, (level slider), big mute button stacked
-      if (w.deckButton && w.deckButton.widget === 'mic') size = Math.min(box.offsetHeight / (w.sld ? 9.6 : 7), box.offsetWidth / 9);
+      if (w.rows) size = Math.min(box.offsetWidth / 13, room / 5.4, 21); // rows of programs or devices
+      // the microphone: level light, (level slider), big mute button stacked
+      if (w.deckButton && w.deckButton.widget === 'mic') size = Math.min(room / (w.sld ? 8.2 : 5.6), box.offsetWidth / 9);
       if (w.sld && !w.rows) {
         // a wide volume tile fills from the left, a tall or square one from the bottom
         var wide = box.offsetWidth > box.offsetHeight * 1.35;
@@ -934,7 +915,7 @@
   window.DeckWidgets = {
     TYPES: TYPES, ORDER: ORDER, AUDIO: AUDIO,
     spanOf: spanOf, layout: layout, hasBig: hasBig, transpose: transpose, place: place,
-    create: create, draw: draw, refresh: refresh, fitAll: fitAll, add: add, load: load,
+    create: create, named: named, draw: draw, refresh: refresh, fitAll: fitAll, add: add, load: load,
     titleOf: titleOf, setLive: setLive, setCoverBase: setCoverBase, refreshKind: refreshKind,
     showSlider: showSlider, holdSlider: holdSlider, dateText: dateText,
     CTL: CTL, EXT: EXT, GROUPS: GROUPS, register: register, setTile: setTile, setTiles: setTiles, refreshTile: refreshTile,
@@ -943,7 +924,7 @@
     look: look,
     // for tiles.js
     ui: {
-      live: live, div: div, head: head, ctl: ctl, slider: slider, feed: feed, setText: setText, syncRows: syncRows, muteGlyph: muteGlyph,
+      live: live, div: div, ctl: ctl, slider: slider, feed: feed, setText: setText, syncRows: syncRows, muteGlyph: muteGlyph,
       two: two, mmss: mmss, pcNow: pcNow, artUrl: artUrl, spanOf: spanOf, titleOf: titleOf, squeeze: squeeze,
       coverUrl: function (k) { return coverBase + 'k=' + k; },
       addonUrl: function (tk) { return coverBase.replace('/cover?', '/addon?') + 'k=' + encodeURIComponent(tk); },

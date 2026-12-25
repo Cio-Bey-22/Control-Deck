@@ -75,6 +75,7 @@
         var kid = D.create(it, w.subKey ? w.subKey(i) : it.tk);
         kid.subNo = i; // (many tiles keep an element of theirs in .sub)
         kid.box = box;
+        if (!it.label) D.named(kid, b);
         box.appendChild(kid);
         box.style.display = 'none';
         w.kids.push(kid);
@@ -99,9 +100,8 @@
 
   D.register('Ses', 'balance', {
     icon: '⚖️', name: 'Sağ-sol dengesi', ctl: true,
-    size: K.sizes([9, 9.4], [17, 8.6], [9, 13], [15, 11]),
+    size: K.sizes([9, 8], [17, 8.2], [9, 11.6], [15, 9.6]),
     create: function (w, b) {
-      U.head(w, b);
       w.val = div('ba-val', w);
       w.sld = U.slider(w, 'balance', 'h ba');
       div('ba-mid', w.sld);
@@ -111,7 +111,6 @@
       el('span', '', w.row, 'Sağ');
     },
     draw: function (w, b, d) {
-      setText(w.titleEl, b.label || 'Sağ-sol dengesi');
       var bad = K.note(w, !d ? '…' : d.error || '');
       w.sld.style.display = w.row.style.display = w.val.style.display = bad ? 'none' : '';
       if (bad) return;
@@ -125,22 +124,21 @@
   D.register('Ses', 'routes', {
     icon: '🔀', name: 'Program çıkışları', ctl: true,
     size: K.sizes([10, 8.6], [19, 8.6], [11, 17], [17, 15]),
-    create: function (w, b) { U.head(w, b); w.box = K.scroller(w, 'ls'); },
+    create: function (w) { w.box = K.scroller(w, 'ls'); },
     draw: function (w, b, d) {
-      setText(w.titleEl, w.pick ? 'Nereden çalsın?' : b.label || 'Program çıkışları');
       if (K.note(w, !d ? '…' : d.error || (d.apps.length ? '' : 'Ses çıkaran program yok'))) { w.box.innerHTML = ''; w.lastJson = ''; return; }
       var i, a = null;
       for (i = 0; i < d.apps.length; i++) if (d.apps[i].app === w.pick) a = d.apps[i];
       if (!K.fresh(w, [d.apps, d.devs, a && a.app])) return;
       w.box.innerHTML = '';
       if (a) {
+        local(w.box, 'li dim', '', '‹ ' + a.title + ' nereden çalsın?');
         var devs = [{ id: '', name: 'Varsayılan çıkış' }].concat(d.devs);
         for (i = 0; i < devs.length; i++) {
           var r = U.ctl(el('div', 'li' + (a.id === devs[i].id ? ' on' : ''), w.box), 'route', a.app);
           r.setAttribute('data-v', devs[i].id);
           el('span', '', r, devs[i].name);
         }
-        local(w.box, 'li dim', '', '‹ ' + a.title);
         return;
       }
       for (i = 0; i < d.apps.length; i++) {
@@ -325,9 +323,8 @@
 
   D.register('Ses', 'listen', {
     icon: '🎧', name: 'Bilgisayarı buradan dinle', ctl: true,
-    size: K.sizes([9, 7.6], [17, 6.6], [9, 13], [15, 11]),
+    size: K.sizes([9, 6.4], [17, 6.8], [9, 11.6], [15, 9.6]),
     create: function (w, b) {
-      U.head(w, b);
       w.go = local(w, 'big-b', 'go');
       w.sld = U.slider(w, 'here', 'h');
       w.sld.setAttribute('data-op', 'here');
@@ -335,9 +332,9 @@
       w.sub = div('wdg-sub', w);
     },
     draw: function (w, b, d) {
-      setText(w.titleEl, b.label || 'Bilgisayarın sesi');
       var bad = K.note(w, d && d.error ? d.error : '');
       w.go.style.display = w.sld.style.display = w.sub.style.display = bad ? 'none' : '';
+      K.cls(w.sub, 'wdg-sub' + (earError ? ' err' : ''));
       K.cls(w.go, 'big-b' + (ear ? ' on' : ''));
       setText(w.go, !ear ? '▶ Dinle' : ear.state === 'wait' ? 'Bağlanıyor…' : '■ Durdur');
       setText(w.sub, earError || (ear ? 'Bu cihazdan çalıyor' : 'Ses bu cihazdan gelir'));
@@ -359,16 +356,22 @@
   function picStop(w) {
     if (w.xhr) { w.xhr.onload = w.xhr.onerror = w.xhr.ontimeout = null; w.xhr.abort(); w.xhr = null; }
     w.live = false;
+    w.held = null;
   }
 
+  /** Asks for the next picture. The one after it is asked for while this one is still being drawn, so an old tablet never waits for both. */
   function picNext(w) {
     if (!shown(w) || !seen()) { picStop(w); return; }
+    if (w.xhr) return;
     w.live = true;
+    var at = big && big.w === w ? big.img : w.img;
+    var wide = Math.round((at.offsetWidth || w.offsetWidth || 0) * Math.min(2, window.devicePixelRatio || 1));
     var x = w.xhr = new XMLHttpRequest();
-    x.open('GET', U.route('frame') + 'k=' + encodeURIComponent(w.tk) + '&c=' + me + '&s=' + (w.scr || 0) + '&v=' + window.innerWidth + 'x' + window.innerHeight);
+    var born = Date.now();
+    x.open('GET', U.route('frame') + 'k=' + encodeURIComponent(w.tk) + '&c=' + me + '&s=' + (w.scr || 0) + '&v=' + window.innerWidth + 'x' + window.innerHeight + '&p=' + wide + '&t=' + Math.round(Math.max(w.tNet || 0, w.tDraw || 0)));
     x.responseType = 'blob';
     x.timeout = 15000;
-    var again = function (ms) { w.xhr = null; setTimeout(function () { if (w.live) picNext(w); }, ms); };
+    var again = function (ms) { w.xhr = null; w.rest = Date.now() + ms + 1000; setTimeout(function () { if (w.live) picNext(w); }, ms); };
     x.onerror = x.ontimeout = function () { K.note(w, w.has ? '' : 'Görüntü gelmiyor'); again(3000); };
     x.onload = function () {
       if (x.status !== 200) {
@@ -380,24 +383,56 @@
         again(4000);
         return;
       }
-      var url = URL.createObjectURL(x.response);
-      var old = w.url;
-      w.url = url;
-      w.img.onload = function () { if (old) URL.revokeObjectURL(old); old = ''; again(window.DeckPanel ? 0 : w.deckButton.widget === 'screen' ? 10000 : 3000); };
-      w.img.onerror = function () { again(1000); };
-      w.has = true;
-      w.img.style.display = '';
-      w.img.src = url;
-      if (big && big.w === w) big.img.src = url;
-      if (w.auto && !big && !opened && window.DeckPanel && w.subNo === undefined) { opened = w.tk; openBig(w); }
-      K.note(w, '');
+      w.xhr = null;
+      w.tNet = mean(w.tNet, Date.now() - born - (Number(x.getResponseHeader('X-Waited')) || 0));
+      if (w.drawing && Date.now() - w.drawing < 3000) { w.held = x.response; return; }
+      picShow(w, x.response);
+      if (window.DeckPanel) picNext(w);
     };
     x.send();
+  }
+  /** After the tablet has really put it on the screen: one that is busy gets the next picture later. (A page in the background never paints.) */
+  function painted(fn) {
+    var t = setTimeout(go, 120);
+    function go() { clearTimeout(t); if (fn) fn(); fn = null; }
+    window.requestAnimationFrame(go);
+  }
+  function mean(old, now) { return old ? old * 0.85 + now * 0.15 : now; }
+
+  /** Draws a picture: only where it is looked at, in the tile or over the whole screen. */
+  function picShow(w, blob) {
+    var img = big && big.w === w ? big.img : w.img;
+    var url = URL.createObjectURL(blob), old = w.url;
+    var born = w.drawing = Date.now();
+    w.url = url;
+    var done = function (ok) {
+      if (w.url !== url) return;
+      w.drawing = 0;
+      if (old) URL.revokeObjectURL(old);
+      old = '';
+      if (!window.DeckPanel) { setTimeout(function () { if (w.live) picNext(w); }, w.deckButton.widget === 'screen' ? 10000 : 3000); return; } // the app's preview
+      if (ok) w.tDraw = mean(w.tDraw, Date.now() - born);
+      var next = w.held;
+      w.held = null;
+      if (next && w.live) picShow(w, next);
+      if (w.live) picNext(w);
+    };
+    img.onload = function () { painted(function () { done(true); }); };
+    img.onerror = function () { done(false); };
+    w.has = true;
+    w.img.style.display = '';
+    img.src = url;
+    if (w.auto && !big && !opened && window.DeckPanel && w.subNo === undefined) { opened = w.tk; openBig(w); }
+    K.note(w, '');
   }
 
   setInterval(function () {
     var list = document.querySelectorAll('.wdg-screen, .wdg-camera');
-    for (var i = 0; i < list.length; i++) if (list[i].img && !list[i].live && seen() && shown(list[i]) && list[i].tk) picNext(list[i]);
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      var stuck = window.DeckPanel && !p.xhr && Date.now() > Math.max(p.rest || 0, (p.drawing || 0) + 3000); // a picture that never came to its end
+      if (p.img && (!p.live || stuck) && seen() && shown(p) && p.tk) picNext(p);
+    }
     var here = '', heir = null;
     for (i = 0; i < list.length; i++) {
       if (list[i].tk === opened) here = opened;
@@ -412,6 +447,7 @@
   function closeBig() {
     if (!big) return;
     document.body.removeChild(big.box);
+    if (big.w.url) { big.w.drawing = 0; big.w.img.src = big.w.url; } // the tile stood still meanwhile
     big = null;
   }
   D.closeBig = function () { opened = ''; closeBig(); }; // the clock comes over it
@@ -536,13 +572,12 @@
   function picTile(more) {
     var def = {
       ctl: true,
-      size: function (bw, bh, w) { return Math.min(15, PIC_SIZE(bw, bh, w)); }, // the picture counts, not the title
+      size: function (bw, bh, w) { return Math.min(15, PIC_SIZE(bw, bh, w)); },
       create: function (w, b) {
         w.img = el('img', 'pc-img', w);
         w.img.alt = '';
         w.img.style.display = 'none';
         local(w, 'pc-hit', 'big');
-        U.head(w, b);
         w.nx = local(w, 'pc-nx', 'next', '');
         w.nx.style.display = 'none';
       },
@@ -566,7 +601,6 @@
       w.touch = !!o.touch;
       w.away = !!(d && d.away);
       homeText(w);
-      setText(w.titleEl, b.label || (w.app ? (d && d.title) || w.app : o.screen ? 'Ekran ' + o.screen : 'Ekran'));
       w.screens = d && d.n && !o.screen ? d.n : 1;
       w.nx.style.display = w.screens > 1 ? '' : 'none';
       setText(w.nx, ((w.scr || 0) + 1) + ' / ' + w.screens + ' ›');
@@ -578,7 +612,6 @@
   D.register('Bağlantılar', 'camera', picTile({
     icon: '📹', name: 'IP kamera', usual: { fit: 'cover' },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.title || 'Kamera');
       w.img.className = 'pc-img' + (o.fit === 'cover' ? ' crop' : '');
       if (!w.has && !w.noteEl) K.note(w, 'Bekleniyor…');
     }
@@ -600,9 +633,8 @@
   D.register('Bilgisayar', 'battery', {
     icon: '🔋', name: 'Cihaz pilleri', usual: { low: 15 },
     size: K.sizes([10, 8.4], [19, 8.4], [11, 17], [17, 15]),
-    create: function (w, b) { U.head(w, b); w.box = div('ls', w); },
+    create: function (w) { w.box = div('ls', w); },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || 'Piller');
       if (K.note(w, !d ? '…' : d.error || (d.list.length ? '' : 'Pilini bildiren cihaz yok'))) { w.box.innerHTML = ''; w.lastJson = ''; return; }
       if (!K.fresh(w, d.list)) return;
       w.box.innerHTML = '';
@@ -628,17 +660,15 @@
 
   D.register('Bilgisayar', 'usage', {
     icon: '⏳', name: 'Bilgisayar süresi', ctl: true, usual: { show: 'today' },
-    size: K.sizes([9.6, 8.6], [19, 8.6], [10.6, 18], [17, 17]),
+    size: K.sizes([9.6, 6.6], [19, 7.2], [10.6, 16.6], [17, 15.6]),
     create: function (w, b) {
       local(w, 'pc-hit', 'flip');
-      U.head(w, b);
       w.sum = div('us-sum', w);
       w.what = div('wdg-sub us-what', w);
       w.week = div('us-week', w);
       w.box = div('us-list', w);
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || 'Bilgisayar süresi');
       var bad = K.note(w, !d ? '…' : d.error || '');
       w.sum.style.display = w.what.style.display = w.week.style.display = w.box.style.display = bad ? 'none' : '';
       if (bad) return;
@@ -679,10 +709,9 @@
   D.register('Müzik', 'spotify', {
     icon: '🟢', name: 'Spotify sırası ve listeleri', ctl: true, live: ['media'], usual: { show: 'queue' },
     size: K.sizes([10, 8.6], [19, 8.6], [11, 17], [17, 16]),
-    create: function (w, b) { U.head(w, b); w.box = K.scroller(w, 'ls'); },
+    create: function (w) { w.box = K.scroller(w, 'ls'); },
     draw: function (w, b, d, o) {
       var lists = o.show === 'lists';
-      setText(w.titleEl, b.label || (lists ? 'Çalma listelerim' : 'Sıradakiler'));
       var none = !d ? '…' : d.setup ? 'Spotify bağlı değil (Ayarlar → Spotify)' : d.error || (lists ? (d.lists.length ? '' : 'Çalma listen yok') : d.list.length ? '' : 'Sırada şarkı yok');
       if (K.note(w, none)) { w.box.innerHTML = ''; w.lastJson = ''; return; }
       if (!K.fresh(w, lists ? d.lists : d.list)) return;
@@ -705,9 +734,8 @@
   D.register('Oyun ve yayın', 'friends', {
     icon: '👥', name: 'Steam arkadaşları', ctl: true,
     size: K.sizes([10, 8.6], [19, 8.6], [11, 17], [17, 16]),
-    create: function (w, b) { U.head(w, b); w.box = K.scroller(w, 'ls'); },
+    create: function (w) { w.box = K.scroller(w, 'ls'); },
     draw: function (w, b, d) {
-      setText(w.titleEl, (b.label || 'Arkadaşlar') + (d && d.list ? ' · ' + d.list.length : ''));
       if (K.note(w, !d ? '…' : d.setup ? 'Steam anahtarı girilmemiş (Ayarlar → Steam arkadaşları)' : d.error || (d.list.length ? '' : 'Çevrimiçi arkadaş yok'))) { w.box.innerHTML = ''; w.lastJson = ''; return; }
       if (!K.fresh(w, d.list)) return;
       w.box.innerHTML = '';
@@ -729,9 +757,8 @@
   D.register('Bağlantılar', 'ha', {
     icon: '🏠', name: 'Home Assistant', ctl: true, usual: { list: [] },
     size: K.sizes([10, 8.6], [21, 8.6], [11, 17], [21, 17]),
-    create: function (w, b) { U.head(w, b); w.rows = K.scroller(w, 'ha'); w.rowMap = {}; },
+    create: function (w) { w.rows = K.scroller(w, 'ha'); w.rowMap = {}; },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || 'Ev');
       var names = {}, list = [], i;
       for (i = 0; i < o.list.length; i++) names[o.list[i].id] = o.list[i].name;
       if (!window.DeckPanel && !(d && d.list)) for (i = 0; i < o.list.length; i++) list.push({ id: o.list[i].id, name: o.list[i].name, kind: o.list[i].id.split('.')[0], text: '…' });

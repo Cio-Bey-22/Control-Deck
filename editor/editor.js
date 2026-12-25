@@ -253,7 +253,7 @@ const LIBRARY = [
     tile('procs', '📊', 'Çalışan programlar', 'İşlemci ve bellek kullanımı; iki dokunuşla kapat', 2, 2),
     tile('bright', '🔆', 'Ekran parlaklığı', 'Monitörün kendi parlaklığı', 2, 1),
     tile('screen', '🖥️', 'Bilgisayar ekranı', 'Ekranını tablette gör; dokununca büyür', 3, 2),
-    tile('screen', '📲', 'İkinci ekran (tek program)', 'Discord, tarayıcı… tablette dursun, dokunarak kullan', 3, 2, { app: '', touch: 'bg', away: true, open: true }, 'pick-window'),
+    tile('screen', '📲', 'Tek program', 'Discord, tarayıcı… tablette de görünsün, dokunarak kullan', 3, 2, { app: '', touch: 'bg', open: true }, 'pick-window'),
     tile('cmd', '📟', 'Komut çıktısı', 'Bir komutu düzenli çalıştırıp sonucunu gösterir', 2, 1, null, 'f-command'),
   ]],
   ['Oyunlar', [
@@ -1107,6 +1107,9 @@ function renderGrid() {
   const grid = $('#grid');
   grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  const k = (screen.clientWidth || 700) / 1024; // the size of the names, as sizeKeys() in the panel's app.js
+  const side = Math.min(1024 / cols, 700 / rows) - st.gap;
+  screen.style.setProperty('--lbl', (Math.max(11, Math.min(19, side * 0.12)) * k).toFixed(1) + 'px');
   const cells = pageLayout(page).items.map(renderCell);
   if (S.area) cells.push(areaBox(S.area, true));
   grid.replaceChildren(...cells);
@@ -1179,14 +1182,15 @@ function renderCell(it) {
   if (b && b.widget) {
     const key = tileNode(b, tileKeyAt(S.page, i), [S.page, i]);
     const errs = errorsAt(S.page, i);
-    if (errs.length) { key.append(h('div', { class: 'warn', text: '!' })); key.title = errs[0].error; }
+    key.title = errs.length ? errs[0].error : (DeckWidgets.TYPES[b.widget] || {}).name || '';
+    if (errs.length) key.append(h('div', { class: 'warn', text: '!' }));
     if (b.action) key.append(h('div', { class: 'type', text: TYPE_ICON[b.action.type] || '' }));
     if (b.longPress) key.append(h('div', { class: 'badge long', text: '••• uzun' }));
     cell.append(key);
   } else if (b) {
     const errs = errorsAt(S.page, i);
     const key = keyNode(b, { alt: S.sel === i && S.tab === 'toggle' });
-    if (b.confirm) key.append(h('div', { class: 'badge hold', text: 'BASILI TUT' }));
+    if (b.confirm) key.append(h('div', { class: 'badge hold', text: '✋' }));
     if (b.toggle) key.append(h('div', { class: 'badge tgl', text: S.sel === i && S.tab === 'toggle' ? '⇄ 2. durum' : '⇄' }));
     if (b.longPress) key.append(h('div', { class: 'badge long', text: '••• uzun' }));
     if (errs.length) key.append(h('div', { class: 'warn', text: '!' }));
@@ -1361,8 +1365,8 @@ function startDrag(p) {
     p.dx = size.w / 2;
     p.dy = size.h / 2;
     content = p.item.special
-      ? keyNode(p.item.special === 'folder' ? { label: 'Klasör', icon: '📂', color: '#3c3f8f' } : { label: p.item.name, icon: p.item.icon, color: '#2b6cb0' })
-      : keyNode(p.item.make());
+      ? keyNode(p.item.special === 'folder' ? { icon: '📂', color: '#3c3f8f' } : { icon: p.item.icon, color: '#2b6cb0' })
+      : keyNode(clean(p.item.make()));
   }
   p.ghost = h('div', { class: 'cell drag-ghost', style: `width:${size.w}px;height:${size.h}px;border-radius:${S.data.style.radius * 0.7}px` }, content);
   document.body.append(p.ghost);
@@ -1555,10 +1559,9 @@ gridEl.addEventListener('drop', async (e) => {
   edit(() => {
     const b = page.buttons[index];
     if (b) b.icon = name;
-    else setAt(page.buttons, index, { label: file.name.replace(/\.[^.]+$/, '').slice(0, 30), icon: name, action: DEFAULT_ACTION.open() });
-    S.sel = index;
-    S.tab = 'look';
+    else setAt(page.buttons, index, { icon: name, action: DEFAULT_ACTION.open() });
   });
+  flashNew(index);
   toast('Resim butona eklendi ✓');
 });
 // a file dropped anywhere else must not open in the window
@@ -1634,9 +1637,11 @@ function createFolder(index, open) {
   const where = index >= cols * rows ? ' (sayfa dolu olduğu için yeni bir satırda; istersen sürükleyip yerini değiştir)' : '';
   edit(() => {
     S.data.pages.push({ name, hidden: true, buttons: [] });
-    setAt(S.data.pages[parent].buttons, index, { label: name, icon: '📂', color: '#3c3f8f', action: { type: 'page', page: name } });
-    if (open) { S.page = S.data.pages.length - 1; S.sel = null; } else { S.sel = index; S.tab = 'action'; }
+    setAt(S.data.pages[parent].buttons, index, { icon: '📂', color: '#3c3f8f', action: { type: 'page', page: name } });
+    if (open) S.page = S.data.pages.length - 1;
+    S.sel = null;
   });
+  if (!open) flashNew(index);
   toast(open ? `"${name}" klasörü açıldı: şimdi içine buton ekle. Açan buton "${S.data.pages[parent].name}" sayfasında${where}.` : `"${name}" klasörü oluşturuldu: içine buton eklemek için soldan aç`);
 }
 
@@ -1655,7 +1660,7 @@ function renamePageReferences(oldName, newName) {
 // ---------- buttons ----------
 
 function newButton() {
-  return { label: 'Yeni buton', icon: '⭐', action: DEFAULT_ACTION.open() };
+  return { icon: '⭐', action: DEFAULT_ACTION.open() };
 }
 
 function pickArea(a) {
@@ -1668,13 +1673,17 @@ function pickArea(a) {
   renderInspector();
 }
 
-/** Puts a new button (or info tile) on the picked squares; it covers all of them. */
-function fillArea(make, tab = 'action') {
+/** Puts a new button (or info tile) on the picked squares; it covers all of them. open: it has a choice to make, so its settings open. */
+function fillArea(make, open = false) {
   const a = S.area;
   if (!a) return;
-  const b = Object.assign(make, { span: { w: a.w, h: a.h } });
-  edit(() => { setAt(curPage().buttons, a.i, b); S.sel = a.i; S.area = null; S.tab = b.widget ? 'widget' : tab; });
+  const b = Object.assign(clean(make), { span: { w: a.w, h: a.h } });
+  edit(() => { setAt(curPage().buttons, a.i, b); S.sel = open ? a.i : null; S.area = null; S.tab = b.widget ? 'widget' : 'action'; });
+  if (!open) flashNew(a.i);
 }
+
+/** Shows where something landed, without opening its settings: those open with a click on it. */
+function flashNew(index) { requestAnimationFrame(() => flashCell(index, true)); }
 
 function clickCell(i) {
   S.area = null;
@@ -1697,7 +1706,7 @@ function deselect() {
 
 function addFromLibrary(item) {
   if (S.area && !item.special) {
-    fillArea(item.make());
+    fillArea(item.make(), !!item.then);
     if (item.then) requestAnimationFrame(() => runThen(item.then));
     return;
   }
@@ -1717,13 +1726,15 @@ function placeLibrary(item, index) {
   if (item.special === 'sounds') { makeSoundBoard(); return; } // in gallery.js
   const page = curPage();
   const old = page.buttons[index];
-  const b = item.make();
+  const b = clean(item.make());
   const want = b.span;
   delete b.span;
   if (old && old.span) b.span = copy(old.span); // takes the place of a big button: just as big
   else if (want && fitsAt(page, index, want.w, want.h, old ? index : null)) b.span = want;
   else if (b.widget && fitsAt(page, index, 2, 1, old ? index : null)) b.span = { w: 2, h: 1 };
-  edit(() => { setAt(page.buttons, index, b); S.sel = index; S.tab = b.widget ? 'widget' : 'action'; });
+  // only what still needs a choice (which program, which city…) opens its settings by itself
+  edit(() => { setAt(page.buttons, index, b); S.sel = item.then ? index : null; S.tab = b.widget ? 'widget' : 'action'; });
+  if (!item.then) flashNew(index);
   if (old) toast('Buton değiştirildi (geri almak için Ctrl+Z)');
   if (item.then) requestAnimationFrame(() => runThen(item.then));
 }
@@ -1736,7 +1747,7 @@ function runThen(then) {
   else if (then === 'scene') focus('#f-scene');
   else if (then === 'pickGame') {
     const b = selButton();
-    pickGame((g) => edit(() => { b.action = g.action; b.label = g.name; if (g.icon) { b.icon = g.icon; b.fill = true; } }, { after: () => { renderGrid(); renderInspector(); } }));
+    pickGame((g) => edit(() => { b.action = g.action; suggest(b, g.name); if (g.icon) { b.icon = g.icon; b.fill = true; } }, { after: () => { renderGrid(); renderInspector(); } }));
   } else if (then === 'pickGuild') { const el = $('#pick-guild'); if (el) el.click(); }
   else if (then === 'pickPlace' || then === 'pickCity') { const el = $('#pick-place'); if (el) el.click(); }
   else if (then === 'pickRadio' || then === 'pickAddon') { const el = $(then === 'pickRadio' ? '#pick-radio' : '#pick-addon'); if (el && !(then === 'pickAddon' && (S.addons || []).length)) el.click(); }
@@ -1758,7 +1769,7 @@ function moveButton(from, to) {
     const b = list[to] || null;
     setAt(list, to, a);
     setAt(list, from, b);
-    S.sel = to;
+    S.sel = S.sel === from ? to : S.sel === to ? from : S.sel; // open settings follow their button; closed ones stay closed
   });
 }
 
@@ -1774,7 +1785,7 @@ function moveToPage(from, pageIndex) {
     setAt(target.buttons, slot, b);
     S.sel = null;
   });
-  toast(`"${b.label || 'Buton'}" → ${target.name} sayfasına taşındı`);
+  toast(`${b.label ? `"${b.label}"` : 'Buton'} → ${target.name} sayfasına taşındı`);
 }
 
 /** A free place after `start` for a w x h button; an earlier gap if the page is full after it. */
@@ -1792,14 +1803,16 @@ function duplicateSel() {
   if (!b) return;
   const s = spanOf(b);
   const slot = nextEmptyAfter(S.sel, s.w, s.h);
-  edit(() => { setAt(curPage().buttons, slot, freshId(copy(b))); S.sel = slot; });
+  edit(() => { setAt(curPage().buttons, slot, freshId(copy(b))); });
+  flashNew(slot);
 }
 
 function pasteButton() {
   if (!S.clip) return;
   const s = spanOf(S.clip);
   const slot = S.sel === null ? findSpot(curPage(), s.w, s.h) : nextEmptyAfter(S.sel, s.w, s.h);
-  edit(() => { setAt(curPage().buttons, slot, freshId(copy(S.clip))); S.sel = slot; S.area = null; });
+  edit(() => { setAt(curPage().buttons, slot, freshId(copy(S.clip))); S.area = null; });
+  flashNew(slot);
   toast('Buton yapıştırıldı');
 }
 
@@ -1839,7 +1852,7 @@ function renderInspector() {
   if (isPtt(b.action) && !b.toggle) tabList.pop(); // push-to-talk has no second state
   const tabs = h('div', { class: 'itabs' }, tabList.map(([id, text]) =>
     h('button', { class: 'itab' + (S.tab === id ? ' on' : ''), text, onclick: () => { S.tab = id; renderInspector(); renderGrid(); } })));
-  const body = h('div', { class: 'insp-body' });
+  const body = h('div', { class: 'insp-body' }, nameField(b, 'f-label'));
   S.els.errorBox = h('div', { class: 'errbox', hidden: true });
   const actions = h('div', { class: 'insp-actions' },
     b.action ? testButton(b) : h('span', { class: 'grow' }),
@@ -1873,7 +1886,7 @@ function renderLibrary(box, top = null) {
   box.replaceChildren(h('div', { class: 'lib' },
     ...(top || [
       h('h2', { text: 'Eylemler' }),
-      hint('Bir eylemi ortadaki bir kareye sürükle ya da tıkla (ilk boş kareye eklenir). Bir butona tıklarsan ayarları burada açılır. Boş kareler üzerinde sürükleyerek birkaç kareyi birlikte seçebilirsin.'),
+      hint('Bir eylemi ortadaki bir kareye sürükle ya da tıkla (ilk boş kareye eklenir). Eklenen buton isimsizdir; üstüne tıklarsan ayarları burada açılır, isim de verebilirsin. Boş kareler üzerinde sürükleyerek birkaç kareyi birlikte seçebilirsin.'),
     ]),
     search, list));
   draw();
@@ -1891,7 +1904,7 @@ function renderAreaPanel(box) {
     h('h2', { text: '📊 Buraya sistem bilgisi koy' }),
     widgetPicker(null, (type) => fillArea({ widget: type })),
     h('h2', { text: 'Ya da büyük bir buton' }),
-    h('button', { class: 'primary', text: '⭐ Büyük buton yap', onclick: () => fillArea(newButton()) }),
+    h('button', { class: 'primary', text: '⭐ Büyük buton yap', onclick: () => fillArea(newButton(), true) }),
     hint('Aşağıdaki eylemlerden birine tıklarsan da bu alanı kaplayan bir buton olur.'),
   ]);
 }
@@ -1923,10 +1936,10 @@ const WIDGET_HINT = {
   volume: 'Parmağınla kaydır: kutucuk ses seviyesi kadar dolar. Sağ üstteki düğme sessize alır. Kare ya da uzun kutucuk aşağıdan yukarı, geniş kutucuk soldan sağa dolar.',
   mixer: 'Ana ses ve o an ses çıkaran her program için bir çubuk ve sessiz düğmesi. En az 2×2 kare önerilir; sığmayan programlar görünmez.',
   mic: 'Bilgisayarın mikrofonu: büyük düğme susturur. Bir program (Discord, oyun) mikrofonu kullanırken konuşunca yeşil ışık yanar. 2 kare ya da daha büyükse mikrofon seviyesi çubuğu da çıkar.',
-  player: 'Çalan şarkı ya da videonun kumandası: çubuktan ileri geri sar, önceki / sonraki. Birden fazla oynatıcı açıksa üstteki "2 oynatıcı" yazısına dokunarak hangisini yöneteceğini seç (📌). Karıştır ve tekrarla, oynatıcı destekliyorsa çıkar.',
+  player: 'Çalan şarkı ya da videonun kumandası: çubuktan ileri geri sar, önceki / sonraki. Birden fazla oynatıcı açıksa sağ üstteki "2 oynatıcı" düğmesine dokunarak hangisini yöneteceğini seç (📌). Karıştır ve tekrarla, oynatıcı destekliyorsa çıkar.',
   lyrics: 'Çalan şarkının sözleri; söylenen satır parlak görünür, bir satıra dokununca şarkı oradan devam eder. Sözler LRCLIB sitesinden gelir (ücretsiz, hesap gerekmez): bu kutucuk paneldeyken çalan şarkının adı, sanatçısı ve süresi o siteye sorulur.',
   games: 'Steam, Epic, GOG ve Riot\'ta yüklü oyunların. Geniş kutucukta yana, uzun kutucukta aşağı kaydırılır; dokununca oyun açılır. Açık olan Steam oyunu yeşil çerçeveli görünür.',
-  dclist: 'Seçtiğin sunucunun ses kanalları ve içindekiler. Dokununca o kanala girersin, "Çık" ile ayrılırsın. Discord bağlantısı gerekir (⚙️ Ayarlar → Discord).',
+  dclist: 'Seçtiğin sunucunun ses kanalları ve içindekiler. Dokununca o kanala girersin, "Kanaldan çık" ile ayrılırsın. Discord bağlantısı gerekir (⚙️ Ayarlar → Discord).',
   onair: 'Kapıdaki "yayında" ışığı gibi: OBS yayın ya da kayıt yaparken, bir program kamerayı kullanırken kırmızı, sadece mikrofon kullanılıyorsa turuncu yanar ve hangi program olduğunu yazar.',
   obs: 'OBS açıkken çalışır (⚙️ Ayarlar → OBS Studio). Yayını başlatmak ve bitirmek, kaydı bitirmek iki dokunuş ister, yanlışlıkla olmasın.',
   weather: 'Hava Open-Meteo\'dan gelir (ücretsiz, hesap gerekmez) ve 15 dakikada bir yenilenir. Tek karede şu an, genişte saat saat, uzunda günler, 2×2\'de hepsi görünür.',
@@ -2039,8 +2052,32 @@ function widgetTab(body, b, inStack = false) {
 
 // ---------- settings of the richer tiles ----------
 
-/** A title typed right here (the same as "Başlık" under Görünüm). */
-const titleField = (b, placeholder) => field('Başlık', h('input', { value: b.label || '', placeholder, maxLength: 40, style: 'width: 100%', oninput: (e) => setter(b, 'label')(e.target.value) }));
+// Names are the user's own: nothing is shown that was not typed (or taken over with a click). What a new button would
+// have been called waits here as a proposal.
+const nameHint = new WeakMap();
+
+/** A button without an icon needs its text to be seen; every other one starts clean. */
+function suggest(b, name) {
+  if (!b || !name) return;
+  nameHint.set(b, name.slice(0, 40));
+  if (!b.icon && !b.label) b.label = name.slice(0, 40);
+}
+
+/** A button from the library, without its name. */
+function clean(b) {
+  if (b.widget || !b.icon) return b;
+  if (b.label) nameHint.set(b, b.label);
+  delete b.label;
+  if (b.toggle) delete b.toggle.label;
+  return b;
+}
+
+const nameField = (b, id = '') => {
+  const tip = nameHint.get(b);
+  const input = h('input', { id: id || undefined, value: b.label || '', placeholder: 'Boş bırakırsan yazı görünmez', maxLength: 40, oninput: (e) => setter(b, 'label')(e.target.value) });
+  return field('İsim', h('div', { class: 'row name-row' }, input,
+    tip && !b.label ? h('button', { class: 'ghost', text: '✎ ' + tip, title: 'Bu ismi kullan', onclick: () => edit(() => { b.label = tip; }, { after: () => { renderGrid(); renderInspector(); } }) }) : null));
+};
 const placeField = (o, onPick) => field('Hangi şehir?', row(
   o.name ? h('span', { class: 'app-chip', text: '📍 ' + o.name }) : h('span', { class: 'hint', text: 'Seçilmedi' }),
   h('button', { id: 'pick-place', text: o.name ? 'Değiştir' : '📍 Şehir seç', onclick: () => pickPlace(onPick) })));
@@ -2065,8 +2102,7 @@ const TILE_FIELDS = {
   },
   timer(body, o, set, b) {
     const mode = o.mode || 'timer';
-    body.append(field('Tür', select([['timer', 'Zamanlayıcı (süre seç, bitince çalsın)'], ['watch', 'Kronometre'], ['pomodoro', 'Pomodoro (çalışma ve mola)'], ['until', 'Bir tarihe geri sayım']], mode, (v) => set('mode', v === 'timer' ? undefined : v))),
-      titleField(b, { timer: 'Örn. Çay', watch: 'Kronometre', pomodoro: 'Pomodoro', until: 'Örn. Tatil' }[mode]));
+    body.append(field('Tür', select([['timer', 'Zamanlayıcı (süre seç, bitince çalsın)'], ['watch', 'Kronometre'], ['pomodoro', 'Pomodoro (çalışma ve mola)'], ['until', 'Bir tarihe geri sayım']], mode, (v) => set('mode', v === 'timer' ? undefined : v))));
     if (mode === 'timer') body.append(minutesField('Süre seçenekleri (dakika)', o, set, [5, 10, 15, 30]));
     if (mode === 'pomodoro') {
       const one = (key, label, fallback, max) => field(label, number(o[key] || fallback, 1, max, (v) => set(key, v === fallback ? undefined : v, renderGrid)));
@@ -2075,14 +2111,13 @@ const TILE_FIELDS = {
     if (mode === 'until') body.append(field('Hangi tarih ve saate?', h('input', { id: 'f-date', type: 'datetime-local', value: o.date || '', onchange: (e) => set('date', e.target.value || undefined, renderGrid) })));
   },
   note(body, o, set, b) {
-    body.append(titleField(b, 'Not'), field('Yazı boyu', seg(SIZES, o.size || 'm', (v) => set('size', v === 'm' ? undefined : v))));
+    body.append(field('Yazı boyu', seg(SIZES, o.size || 'm', (v) => set('size', v === 'm' ? undefined : v))));
   },
   todo(body, o, set, b) {
-    body.append(titleField(b, 'Yapılacaklar'), check('Her gün işaretler silinsin (günlük rutin)', !!o.daily, (v) => set('daily', v || undefined)));
+    body.append(check('Her gün işaretler silinsin (günlük rutin)', !!o.daily, (v) => set('daily', v || undefined)));
   },
   counter(body, o, set, b) {
-    body.append(titleField(b, 'Örn. Su'),
-      row(field('Kaçar kaçar?', number(o.step || 1, 1, 1000, (v) => set('step', v === 1 ? undefined : v, renderGrid))), field('Hedef (0: yok)', number(o.goal || 0, 0, 1000000, (v) => set('goal', v || undefined, renderGrid)))),
+    body.append(row(field('Kaçar kaçar?', number(o.step || 1, 1, 1000, (v) => set('step', v === 1 ? undefined : v, renderGrid))), field('Hedef (0: yok)', number(o.goal || 0, 0, 1000000, (v) => set('goal', v || undefined, renderGrid)))),
       check('Her gün sıfırlansın', !!o.daily, (v) => set('daily', v || undefined)));
   },
   analog(body, o, set) {
@@ -2104,8 +2139,7 @@ const TILE_FIELDS = {
     })))));
   },
   news(body, o, set, b) {
-    body.append(titleField(b, 'Haberler'),
-      field('Haber akışı (RSS) adresi', h('input', { id: 'f-url', class: 'mono', value: o.url || '', placeholder: 'https://…/rss', style: 'width: 100%', oninput: (e) => set('url', e.target.value.trim() || undefined, renderGrid) }),
+    body.append(field('Haber akışı (RSS) adresi', h('input', { id: 'f-url', class: 'mono', value: o.url || '', placeholder: 'https://…/rss', style: 'width: 100%', oninput: (e) => set('url', e.target.value.trim() || undefined, renderGrid) }),
         h('div', { class: 'chips' }, FEEDS.map(([name, url]) => h('button', { class: 'chip' + (o.url === url ? ' on' : ''), text: name, onclick: () => set('url', url) })))));
   },
   photos(body, o, set) {
@@ -2127,21 +2161,19 @@ const TILE_FIELDS = {
     body.append(field('Neye göre sıralansın?', seg([['cpu', 'İşlemci'], ['mem', 'Bellek']], o.sort || 'cpu', (v) => set('sort', v === 'cpu' ? undefined : v))));
   },
   cmd(body, o, set, b) {
-    body.append(titleField(b, 'Komut'),
-      field('Komut', h('input', { id: 'f-command', class: 'mono', value: o.command || '', placeholder: 'örn. ping -n 1 google.com | findstr ms', style: 'width: 100%', oninput: (e) => set('command', e.target.value || undefined, renderGrid) }),
+    body.append(field('Komut', h('input', { id: 'f-command', class: 'mono', value: o.command || '', placeholder: 'örn. ping -n 1 google.com | findstr ms', style: 'width: 100%', oninput: (e) => set('command', e.target.value || undefined, renderGrid) }),
         hint('Komut istemi (cmd) komutu. PowerShell için: powershell -NoProfile -Command "…"')),
       field('Ne sıklıkla çalışsın?', select([[5, '5 saniyede bir'], [15, '15 saniyede bir'], [60, 'Dakikada bir'], [300, '5 dakikada bir'], [3600, 'Saatte bir']].map(([v, t]) => [String(v), t]), String(o.every || 60), (v) => set('every', v === '60' ? undefined : Number(v)))),
       field('Yazı boyu', seg(SIZES, o.size || 'm', (v) => set('size', v === 'm' ? undefined : v))));
   },
   msleep(body, o, set) { body.append(minutesField('Süre seçenekleri (dakika)', o, set, [15, 30, 45, 60])); },
   push(body, o, set, b) {
-    body.append(titleField(b, 'Örn. Oda sıcaklığı'),
-      field('Değerin adı (scriptte "key")', h('input', { id: 'f-key', class: 'mono', value: o.key || '', placeholder: 'sicaklik', style: 'width: 100%', oninput: (e) => set('key', e.target.value.trim() || undefined, renderGrid) }), hint('Harf, rakam, - ve _ (Türkçe harf olmaz).')),
+    body.append(field('Değerin adı (scriptte "key")', h('input', { id: 'f-key', class: 'mono', value: o.key || '', placeholder: 'sicaklik', style: 'width: 100%', oninput: (e) => set('key', e.target.value.trim() || undefined, renderGrid) }), hint('Harf, rakam, - ve _ (Türkçe harf olmaz).')),
       field('Birimi', h('input', { value: o.unit || '', placeholder: '°C', maxLength: 12, oninput: (e) => set('unit', e.target.value || undefined, renderGrid) })),
       h('button', { class: 'ghost', text: '⚙️ Webhook ayarları ve örnekler', onclick: () => openSettings('hooks') }));
   },
   inbox(body, o, set, b) {
-    body.append(titleField(b, 'Bildirimler'), h('button', { class: 'ghost', text: '⚙️ Webhook ayarları ve örnekler', onclick: () => openSettings('hooks') }));
+    body.append(h('button', { class: 'ghost', text: '⚙️ Webhook ayarları ve örnekler', onclick: () => openSettings('hooks') }));
   },
   lyrics(body, o, set) {
     body.append(field('Yazı boyu', seg([['s', 'Küçük'], ['m', 'Normal'], ['l', 'Büyük']], o.size || 'm', (v) => set('size', v === 'm' ? undefined : v))));
@@ -2398,24 +2430,16 @@ function lookTab(body, b) {
   const rerender = () => { renderGrid(); renderInspector(); };
   if (b.widget) {
     body.append(
-      field('Başlık', h('input', {
-        id: 'f-label', value: b.label || '', placeholder: DeckWidgets.titleOf({ widget: b.widget, drive: b.drive }), maxLength: 40, style: 'width: 100%',
-        oninput: (e) => setter(b, 'label')(e.target.value),
-      })),
       sizeField(b),
       colorField(b, 'textColor', 'Yazı rengi', TEXT_COLORS, 'Otomatik'),
-      iconField(b, { empty: (DeckWidgets.TYPES[b.widget] || {}).icon || '⭐' }),
+      iconField(b, { empty: '', name: 'İsmin yanındaki simge' }),
       colorField(b, 'color', 'Arka plan rengi', COLORS, 'Varsayılan'));
     return;
   }
   const isImage = IMAGE.test(b.icon || '');
   body.append(
-    field('Yazı', h('input', {
-      id: 'f-label', value: b.label || '', placeholder: 'Boş bırakırsan sadece simge görünür', maxLength: 40, style: 'width: 100%',
-      oninput: (e) => setter(b, 'label')(e.target.value),
-    })),
     sizeField(b),
-    field('Yazının yeri ve boyutu', row(
+    field('İsmin yeri ve boyutu', row(
       seg([['bottom', 'Altta'], ['top', 'Üstte']], b.labelPos || 'bottom', (v) => edit(() => { b.labelPos = v; }, { after: rerender })),
       seg([['s', 'Küçük'], ['m', 'Orta'], ['l', 'Büyük']], b.textSize || 'm', (v) => edit(() => { b.textSize = v; }, { after: rerender })))),
     colorField(b, 'textColor', 'Yazı rengi', TEXT_COLORS, 'Otomatik'),
@@ -2440,7 +2464,7 @@ function toggleTab(body, b) {
     check('İki durumlu buton', true, () => edit(() => { delete b.toggle; }, { after: () => { renderInspector(); renderGrid(); } })),
     hint('Önizlemede şu an 2. durum görünüyor. Boş bıraktığın alanlar 1. durumdaki gibi kalır.'),
     h('h2', { text: '2. durumun görünüşü' }),
-    field('Yazı', h('input', { value: t.label || '', placeholder: b.label || '', maxLength: 40, style: 'width: 100%', oninput: (e) => setter(t, 'label')(e.target.value) })),
+    field('2. durumdaki isim', h('input', { value: t.label || '', placeholder: b.label || '', maxLength: 40, style: 'width: 100%', oninput: (e) => setter(t, 'label')(e.target.value) })),
     iconField(t, { empty: 'aynı' }),
     colorField(t, 'color', 'Arka plan rengi', COLORS, 'Aynı'),
     colorField(t, 'textColor', 'Yazı rengi', TEXT_COLORS, 'Aynı'),
@@ -2458,7 +2482,7 @@ function toggleTab(body, b) {
   }
 }
 
-function iconField(obj, { button = null, empty = '⭐' } = {}) {
+function iconField(obj, { button = null, empty = '⭐', name: title = 'Simge ya da resim' } = {}) {
   const inp = h('input', {
     class: 'icon-input', value: IMAGE.test(obj.icon || '') ? '' : obj.icon || '', placeholder: IMAGE.test(obj.icon || '') ? '🖼️' : empty,
     title: 'Emoji yaz ya da aşağıdan seç (Windows + . emoji panelini açar)',
@@ -2517,7 +2541,7 @@ function iconField(obj, { button = null, empty = '⭐' } = {}) {
     const name = await uploadImage(imageFile(e.dataTransfer));
     if (name) setIcon(name);
   });
-  return field('Simge ya da resim', zone);
+  return field(title, zone);
 }
 
 function colorField(obj, key, label, list, noneLabel) {
@@ -2574,7 +2598,7 @@ function openFields(body, a, opts) {
       a.target = 'explorer.exe';
       a.args = 'shell:AppsFolder\\' + app.id;
       a.app = app.name;
-      if (b && (!b.label || b.label === 'Yeni buton' || b.label === 'Uygulama')) b.label = app.name;
+      suggest(b, app.name);
     }, { after: () => { if (b) renderInspector(); else opts.rerender(); renderGrid(); } });
     // a new button gets the app's own icon instead of the placeholder
     if (b && PLACEHOLDER_ICONS.includes(b.icon || '')) {
@@ -2815,7 +2839,6 @@ function macroFields(body, a, opts) {
 
 // ---------- Soundpad, Steam, Discord ----------
 
-const isNewLabel = (b, ...names) => b && (!b.label || b.label === 'Yeni buton' || names.includes(b.label));
 const fileName = (p) => String(p || '').split(/[\\/]/).pop();
 // after a pick: the button's own action redraws the whole inspector (label may change), a macro step only itself
 const afterPick = (opts) => () => { if (opts.button) renderInspector(); else opts.rerender(); renderGrid(); };
@@ -2833,7 +2856,7 @@ function soundpadFields(body, a, opts) {
       a.title = s.title;
       a.file = s.file;
       delete a.index;
-      if (isNewLabel(b, 'Ses')) b.label = s.title || fileName(s.file);
+      suggest(b, s.title || fileName(s.file));
     }, { after: afterPick(opts) }));
     body.append(
       field('Hangi ses?', row(
@@ -2889,7 +2912,7 @@ function steamFields(body, a, opts) {
   const pick = () => pickSteam((acc) => edit(() => {
     a.account = acc.account;
     a.name = acc.name;
-    if (isNewLabel(b, 'Steam hesabı')) b.label = acc.name || acc.account;
+    suggest(b, acc.name || acc.account);
   }, { after: afterPick(opts) }));
   const shown = a.account ? (a.name && a.name !== a.account ? `${a.name} (${a.account})` : a.account) : '';
   body.append(
@@ -2925,7 +2948,7 @@ function discordFields(body, a, opts) {
     const b = opts.button;
     const pick = () => pickChannel((c) => edit(() => {
       Object.assign(a, { channel: c.channel, guild: c.guild, guildName: c.guildName, channelName: c.channelName });
-      if (isNewLabel(b, 'Ses kanalı')) b.label = c.channelName;
+      suggest(b, c.channelName);
     }, { after: afterPick(opts) }));
     const name = a.channelName ? (a.guildName ? a.guildName + ' › ' : '') + a.channelName : '';
     body.append(field('Hangi ses kanalı?', row(
@@ -3005,7 +3028,7 @@ function audioFields(body, a, opts) {
     const b = opts.button;
     const pick = () => pickProfile((name) => edit(() => {
       a.name = name;
-      if (isNewLabel(b, 'Ses profili')) b.label = name;
+      suggest(b, name);
     }, { after: afterPick(opts) }));
     body.append(
       field('Hangi profil?', row(
@@ -3055,7 +3078,7 @@ function audioFields(body, a, opts) {
   const mode = a.mute ? 'mute' : (a.step || 0) < 0 ? 'down' : 'up';
   const pick = () => pickAudioApp((p) => edit(() => {
     a.app = p.app;
-    if (isNewLabel(b, 'Ses +', 'Ses −', 'Sessiz')) b.label = p.title + (mode === 'mute' ? ' sessiz' : mode === 'down' ? ' −' : ' +');
+    suggest(b, p.title + (mode === 'mute' ? ' sessiz' : mode === 'down' ? ' −' : ' +'));
   }, { after: afterPick(opts) }));
   body.append(
     field('Hangi program?', row(

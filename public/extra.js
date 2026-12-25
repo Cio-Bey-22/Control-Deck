@@ -124,9 +124,8 @@
 
   D.register('Müzik', 'radio', {
     icon: '📻', name: 'İnternet radyosu', ctl: true, usual: { names: [] },
-    size: K.sizes([9.5, 9], [18, 8.6], [10, 18], [16, 14]),
+    size: K.sizes([9.5, 7.6], [18, 7.2], [10, 17], [16, 13]),
     create: function (w, b) {
-      U.head(w, b);
       w.what = div('rd-what', w);
       w.row = div('pl-row rd-row', w);
       K.setIcon(tap(w.row, 'pb small on', 'prev'), 'prev');
@@ -138,7 +137,6 @@
     },
     draw: function (w, b, d, o) {
       var names = o.names.length ? o.names : (o.stations || []).map(function (s) { return s.name; });
-      setText(w.titleEl, b.label || o.title || 'Radyo');
       var state = d ? d.state : 'off';
       setText(w.what, !d || state === 'off' ? (names.length ? names[0] : '…') : d.name + (state === 'loading' ? ' · bağlanıyor…' : state === 'error' ? ' · ' + d.error : ''));
       K.setIcon(w.main, state === 'on' || state === 'loading' ? 'pause' : 'play');

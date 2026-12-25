@@ -158,10 +158,9 @@
     icon: '📋', name: 'Pano geçmişi', ctl: true,
     size: K.sizes([13, 8.6], [22, 8.6], [12, 20], [18, 15]),
     create: function (w, b) {
-      U.head(w, b);
-      w.clear = tap(w.headEl, 'hbtn', 'clear', '🧹');
-      w.clear.setAttribute('data-sure', 'Listeyi silmek için tekrar dokun');
       w.box = K.scroller(w, 'td-list');
+      w.clear = tap(K.foot(w), 'hbtn', 'clear', '🧹');
+      w.clear.setAttribute('data-sure', 'Listeyi silmek için tekrar dokun');
     },
     draw: function (w, b, d) {
       var list = (d && d.list) || [];
@@ -181,7 +180,6 @@
     icon: '📊', name: 'Çalışan programlar', ctl: true,
     size: K.sizes([14, 9], [22, 9], [13, 20], [20, 15]),
     create: function (w, b) {
-      U.head(w, b);
       w.rows = K.scroller(w, 'td-list');
       w.rowMap = {};
     },
@@ -212,11 +210,9 @@
     size: K.sizes([12, 8.6], [22, 8.6], [12, 18], [20, 15]),
     create: function (w, b, o) {
       U.ctl(w, 'tap', 'now');
-      U.head(w, b);
       w.out = el('div', 'cm cm-' + o.size, w);
     },
     draw: function (w, b, d, o) {
-      setText(w.titleEl, b.label || o.title || 'Komut');
       if (K.note(w, !d ? '…' : d.error || '')) { setText(w.out, ''); return; }
       setText(w.out, d.out);
       w.out.style.opacity = d.ok ? '' : '.6';
@@ -227,10 +223,9 @@
 
   D.register('Bilgisayar', 'bright', {
     icon: '🔆', name: 'Ekran parlaklığı', ctl: true,
-    size: function (bw, bh) { return Math.min(bw / 9, bh / 7.4, 24); },
-    create: function (w, b) { U.head(w, b); w.bars = div('br', w); },
+    size: function (bw, bh) { return Math.min(bw / 9, bh / 6, 24); },
+    create: function (w) { w.bars = div('br', w); },
     draw: function (w, b, d) {
-      setText(w.titleEl, b.label || 'Parlaklık');
       if (K.note(w, !d ? '…' : d.error || '')) { w.bars.innerHTML = w.have = ''; return; }
       var have = d.list.map(function (m) { return m.id; }).join();
       if (w.have !== have) {
@@ -253,10 +248,9 @@
 
   D.register('Müzik', 'msleep', {
     icon: '🌙', name: 'Müzik uyku zamanlayıcısı', ctl: true, tick: 1000, usual: { presets: [15, 30, 45, 60] },
-    size: K.sizes([10.5, 9], [16, 8], [9.5, 12], [13, 10]),
+    size: K.sizes([10.5, 7.6], [16, 6.6], [9.5, 10.6], [13, 8.6]),
     after: function (w) { w.bigLen = -1; D.draw(w); },
     create: function (w, b, o) {
-      U.head(w, b);
       w.mid = div('tm-mid', w);
       w.big = div('tm-big', w.mid);
       w.info = div('tm-info', w.mid);
@@ -270,7 +264,6 @@
       w.stop = tap(w, 'ob-b tm-stop', 'stop', 'İptal');
     },
     draw: function (w, b, d) {
-      setText(w.titleEl, b.label || 'Müziği kapat');
       var on = !!(d && (d.end || d.fading));
       w.mid.style.display = w.stop.style.display = on ? '' : 'none';
       w.pick.style.display = on ? 'none' : '';
@@ -286,13 +279,12 @@
     icon: '📈', name: 'Dışarıdan gelen değer', tick: 30000,
     after: function (w) { w.bigLen = -1; D.draw(w); },
     create: function (w, b) {
-      U.head(w, b);
       w.big = div('tm-big pv', w);
       w.info = div('wdg-sub', w);
     },
     draw: function (w, b, d, o) {
       d = d || {};
-      setText(w.titleEl, b.label || o.title || d.title || o.key);
+      if (D.named(w, b, d.title) && w.parentNode) { D.fitAll(w.parentNode); return; } // (fitting draws it again)
       var unit = o.unit || d.unit;
       K.big(w, d.v === undefined ? '—' : d.v + (unit ? ' ' + unit : ''));
       w.big.style.color = d.color || '';
@@ -305,13 +297,11 @@
     icon: '🔔', name: 'Bildirimler', ctl: true, tick: 30000,
     size: K.sizes([14, 8.6], [22, 8.6], [13, 20], [19, 15]),
     create: function (w, b) {
-      U.head(w, b);
-      w.clear = tap(w.headEl, 'hbtn', 'clear', '🧹');
       w.box = K.scroller(w, 'td-list');
+      w.clear = tap(K.foot(w), 'hbtn', 'clear', '🧹');
     },
     draw: function (w, b, d, o) {
       var list = (d && d.list) || [];
-      setText(w.titleEl, (b.label || o.title || 'Bildirimler') + (list.length ? ' (' + list.length + ')' : ''));
       w.clear.style.display = list.length ? '' : 'none';
       K.note(w, d && !list.length ? 'Yeni bildirim yok' : '');
       if (K.fresh(w, list)) {

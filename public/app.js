@@ -403,7 +403,7 @@
       el.insertBefore(fill, el.firstChild);
       var hold = document.createElement('div');
       hold.className = 'hold';
-      hold.textContent = 'BASILI TUT';
+      hold.textContent = '✋'; // a short tap says what it means
       el.appendChild(hold);
     }
     longMark(el, b);

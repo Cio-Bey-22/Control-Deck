@@ -132,6 +132,7 @@ if (!app.requestSingleInstanceLock()) {
       { label: first ? `Panel adresi: ${first.url.replace('http://', '')}` : 'Sadece bu bilgisayardan erişilebilir', enabled: !!first, click: () => first && clipboard.writeText(first.url) },
       { label: `PIN: ${i.pin}`, enabled: false },
       { label: i.clients ? `${i.clients} cihaz bağlı` : 'Bağlı cihaz yok', enabled: false },
+      ...(i.gone.length ? [{ label: `🖥️ Tabletteki pencereyi geri getir (${i.gone.join(', ')})`, click: () => deck.bringHome().catch(() => {}) }] : []),
       { type: 'separator' },
       { label: 'Windows açılınca başlat', type: 'checkbox', checked: getAutostart(), click: (item) => setAutostart(item.checked) },
     ];

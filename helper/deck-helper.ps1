@@ -1384,7 +1384,7 @@ public static class DeckDesk {
             }
             if (best == null) return "null";
             RECT r = Seen(best.H);
-            return "{\"h\":" + (long)best.H + ",\"title\":" + Q(best.Title) + ",\"min\":" + (bestMin ? "true" : "false") + ",\"w\":" + (r.R - r.L) + ",\"hh\":" + (r.B - r.T) + "}";
+            return "{\"h\":" + (long)best.H + ",\"title\":" + Q(best.Title) + ",\"min\":" + (bestMin ? "true" : "false") + ",\"front\":" + (GetForegroundWindow() == best.H ? "true" : "false") + ",\"w\":" + (r.R - r.L) + ",\"hh\":" + (r.B - r.T) + "}";
         });
     }
 

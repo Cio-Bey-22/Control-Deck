@@ -144,29 +144,34 @@ body.in-app .top { padding-right: 150px; } /* room for the window's own buttons 
   --ts: 1; --is: 1;
 }
 .key.light { color: #15171c; }
-.key.lp-top { flex-direction: column-reverse; }
 .key.ts-s { --ts: .8; } .key.ts-l { --ts: 1.3; }
 .key.is-s { --is: .72; } .key.is-l { --is: 1.3; }
-.key .ico { font-size: calc(34cqmin * var(--is)); line-height: 1; }
+.key .ico { font-size: calc(41cqmin * var(--is)); line-height: 1; }
 .key.nolabel .ico { font-size: calc(46cqmin * var(--is)); }
-.key .ico img { display: block; width: calc(44cqmin * var(--is)); height: calc(44cqmin * var(--is)); object-fit: contain; }
+.key .ico img { display: block; width: calc(50cqmin * var(--is)); height: calc(50cqmin * var(--is)); object-fit: contain; }
 .key.nolabel .ico img { width: calc(58cqmin * var(--is)); height: calc(58cqmin * var(--is)); }
+/* the name: as on the panel (style.css). --lbl comes from renderGrid */
 .key .lbl {
-  margin-top: 6cqmin; padding: 0 6px; max-width: 100%; text-align: center; font-weight: 600; line-height: 1.15;
-  font-size: calc(clamp(9px, 11.5cqmin, 18px) * var(--ts)); max-height: 2.35em; overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px 4px; text-align: center; font-weight: 700; line-height: 1.2;
+  font-size: calc(var(--lbl, 11px) * var(--ts)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, .9);
 }
-.key.lp-top .lbl { margin-top: 0; margin-bottom: 6cqmin; }
+.key:not(.nolabel):not(.noicon):not(.fill) .ico { margin-bottom: calc(var(--lbl, 11px) * 1.1 * var(--ts)); }
+.key.lp-top:not(.noicon) .lbl { top: 0; bottom: auto; padding: 4px 4px 2px; }
+.key.lp-top:not(.nolabel):not(.noicon):not(.fill) .ico { margin: calc(var(--lbl, 11px) * 1.1 * var(--ts)) 0 0; }
 .key.light .lbl { text-shadow: none; }
-.key.noicon .lbl { margin: 0; font-size: calc(clamp(10px, 15cqmin, 22px) * var(--ts)); max-height: 3.5em; }
+.key.noicon .lbl { position: static; max-width: 100%; padding: 0 6px; font-size: calc(var(--lbl, 11px) * 1.3 * var(--ts)); max-height: 3.6em; white-space: normal; overflow-wrap: break-word; }
 .key.fill .ico { position: absolute; inset: 0; }
 .key.fill .ico img { width: 100%; height: 100%; object-fit: cover; }
-.key.fill .lbl { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 14cqmin 6px 6cqmin; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); max-height: none; }
-.key.fill.lp-top .lbl { top: 0; bottom: auto; padding: 6cqmin 6px 14cqmin; background: linear-gradient(rgba(0, 0, 0, .7), transparent); }
+.key.fill .lbl { padding: 14cqmin 6px 4px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .6)); }
+.key.fill.lp-top:not(.noicon) .lbl { padding: 4px 6px 14cqmin; background: linear-gradient(rgba(0, 0, 0, .6), transparent); }
 .key .badge { position: absolute; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 5px; background: rgba(0, 0, 0, .45); color: #fff; }
 .key .hold { top: 6px; left: 7px; }
 .key .tgl { bottom: 5px; left: 7px; }
 .key .warn { position: absolute; top: 6px; right: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .key .type { position: absolute; bottom: 5px; right: 7px; font-size: 11px; opacity: .55; }
+/* the preview shows what the tablet shows: the little marks only under the mouse */
+.cell .type, .cell .tgl, .cell .long { visibility: hidden; } .cell:hover .type, .cell:hover .tgl, .cell:hover .long, .cell.sel .tgl { visibility: visible; }
+.name-row { align-items: center; } .name-row input { flex: 1; min-width: 0; }
 
 /* ---- activity ---- */
 .activity { margin-top: 10px; flex: none; }
